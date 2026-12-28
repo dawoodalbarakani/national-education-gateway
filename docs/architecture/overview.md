@@ -15,9 +15,14 @@ National Education Gateway (NEG) is a reusable, country-deployable platform for 
 ## Initial solution boundaries
 
 - `src/backend`: ASP.NET Core application host and future domain modules.
-- `src/frontend`: Next.js web applications and shared frontend packages as they emerge.
+- `src/frontend/neg-web`: Next.js App Router web application.
 - `tests/backend`: backend automated tests.
+- `tests/frontend`: frontend configuration and behavior tests.
 - `docs/architecture`: architecture decisions and system documentation.
+
+## Frontend foundation
+
+The web application uses Next.js App Router, React, and TypeScript. Arabic and RTL are the default document settings. Route groups organize application areas without changing public URLs; route-level loading and not-found boundaries provide consistent navigation behavior. Public configuration is validated at startup and must never contain secrets. See [the frontend guide](../../src/frontend/neg-web/README.md).
 
 ## Explicit non-goals for NEG-001
 
