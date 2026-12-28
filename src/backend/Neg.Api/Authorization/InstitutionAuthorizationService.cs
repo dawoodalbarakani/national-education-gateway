@@ -31,6 +31,8 @@ public sealed partial class InstitutionAuthorizationService(
         }
 
         if (resource.InstitutionId == Guid.Empty
+            || string.IsNullOrWhiteSpace(resourceType)
+            || string.IsNullOrWhiteSpace(action)
             || !ValidResourceName.IsMatch(resourceType)
             || !ValidResourceName.IsMatch(action)
             || resource.ClassificationLevel is < 0 or > 4)
@@ -88,7 +90,7 @@ public sealed partial class InstitutionAuthorizationService(
             resource,
             resourceType,
             action,
-            hasPermission ? scopedPermission : null,
+            scopedPermission,
             hasPermission,
             hasPermission ? "permission_granted" : "permission_not_granted",
             now,
