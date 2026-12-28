@@ -15,7 +15,8 @@ public sealed class AuthenticationTests : IClassFixture<NegApiFactory>
     {
         using var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
         {
-            HandleCookies = true
+            HandleCookies = true,
+            BaseAddress = new Uri("https://localhost")
         });
         var username = $"neg-user-{Guid.NewGuid():N}";
         const string password = "Correct-Horse-Battery-42!";
