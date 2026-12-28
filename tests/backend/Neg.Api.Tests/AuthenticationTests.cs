@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Neg.Api.Identity;
 using Neg.Api.Persistence;
 
 namespace Neg.Api.Tests;
@@ -33,6 +35,14 @@ public sealed class AuthenticationTests : IClassFixture<NegApiFactory>
         });
 
         Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<NegUser>>();
+            var createdUser = await userManager.FindByNameAsync(username);
+            Assert.NotNull(createdUser);
+            Assert.Null(createdUser.Email);
+        }
 
         using var login = await client.PostAsJsonAsync("/api/v1/auth/login", new
         {
