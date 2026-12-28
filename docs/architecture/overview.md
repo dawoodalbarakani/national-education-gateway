@@ -20,6 +20,10 @@ National Education Gateway (NEG) is a reusable, country-deployable platform for 
 - `tests/frontend`: frontend configuration and behavior tests.
 - `docs/architecture`: architecture decisions and system documentation.
 
+## Persistence foundation
+
+The backend uses EF Core with the Npgsql PostgreSQL provider. Each country deployment supplies its own database and connection secret; credentials are never shared across country environments. Migrations are versioned with the API and applied explicitly during deployment rather than automatically at application startup. The initial migration establishes EF migration history without prematurely defining domain-owned tables.
+
 ## Frontend foundation
 
 The web application uses Next.js App Router, React, and TypeScript. Arabic and RTL are the default document settings. Route groups organize application areas without changing public URLs; route-level loading and not-found boundaries provide consistent navigation behavior. Public configuration is validated at startup and must never contain secrets. See [the frontend guide](../../src/frontend/neg-web/README.md).
@@ -28,7 +32,7 @@ The web application uses Next.js App Router, React, and TypeScript. Arabic and R
 
 - No microservices or physical institutional nodes.
 - No SIS, ERP, or LMS replacement.
-- No authentication, tenant data model, database schema, or federation behavior yet.
+- No authentication, tenant data model, or federation behavior yet.
 - No production deployment configuration.
 
 These capabilities are introduced through their dedicated delivery issues.

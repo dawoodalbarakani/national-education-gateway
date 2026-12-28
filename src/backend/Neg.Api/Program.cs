@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using Microsoft.EntityFrameworkCore;
+using Neg.Api.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,8 +21,20 @@ builder.Services.AddProblemDetails(options =>
 });
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+var databaseConnectionString = builder.Configuration.GetConnectionString("NegDatabase");
+if (string.IsNullOrWhiteSpace(databaseConnectionString))
+{
+    throw new InvalidOperationException(
+        "Database connection is required. Configure ConnectionStrings:NegDatabase through a secret store or environment variable.");
+}
+
+builder.Services.AddDbContext<NegDbContext>(options =>
+    options.UseNpgsql(databaseConnectionString));
+
 builder.Services.AddHealthChecks()
-    .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live", "ready"]);
+    .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"])
+    .AddDbContextCheck<NegDbContext>("database", tags: ["ready"]);
 
 builder.Services.AddOpenApi("v1", options =>
 {
