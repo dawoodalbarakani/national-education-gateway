@@ -67,7 +67,8 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity<IdentityUserClaim<Guid>>(entity =>
         {
-            entity.Property<int>("Id").ValueGeneratedOnAdd();
+            entity.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("integer")
+                .HasAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn);
             entity.Property<string>("ClaimType").HasColumnType("text");
             entity.Property<string>("ClaimValue").HasColumnType("text");
             entity.Property<Guid>("UserId");
