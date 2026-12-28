@@ -20,7 +20,7 @@ Passwords are handled by ASP.NET Core Identity's password hasher. The applicatio
 The first-party API uses an Identity application cookie with:
 - HttpOnly enabled.
 - Secure-only transport.
-- SameSite=Strict.
+- SameSite=Lax.
 - Host-only `__Host-` cookie name and root path.
 - Eight-hour absolute lifetime with sliding renewal.
 
@@ -68,4 +68,4 @@ The login callback returns 204 when the external identity is linked, 409 when it
 
 ## Boundaries
 
-MFA enrollment and recovery, institutional memberships, RBAC/ABAC policy evaluation, administrative account provisioning, and provider-initiated single logout remain separate delivery issues. The identity user record is not itself an institutional authorization grant.
+MFA enrollment and recovery, institutional memberships,  administrative account provisioning, and provider-initiated single logout remain separate delivery issues. The identity user record is not itself an institutional authorization grant.
