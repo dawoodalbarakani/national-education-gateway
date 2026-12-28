@@ -1,8 +1,8 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.DependencyInjection;
 using Neg.Api.Persistence;
 
@@ -44,10 +44,25 @@ public sealed class PersistenceTests : IClassFixture<NegApiFactory>
             initializedSnapshot.GetRelationalModel(),
             runtimeModel.GetRelationalModel());
 
+        static string Describe(object? value) => value switch
+        {
+            null => "null",
+            Type type => type.FullName ?? type.Name,
+            ColumnOperation column =>
+                $"Column(Name={column.Name}, ClrType={column.ClrType.Name}, StoreType={column.ColumnType}, Nullable={column.IsNullable}, MaxLength={column.MaxLength})",
+            string text => text,
+            _ when value.GetType().IsPrimitive || value is decimal =>
+                Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty,
+            _ => value.GetType().Name
+        };
+
         var details = string.Join(
             Environment.NewLine,
             differences.Select(operation =>
-                $"{operation.GetType().Name}: {JsonSerializer.Serialize(operation, operation.GetType())}"));
+                $"{operation.GetType().Name}: " + string.Join(", ",
+                    operation.GetType().GetProperties()
+                        .Where(property => property.CanRead && property.GetIndexParameters().Length == 0)
+                        .Select(property => $"{property.Name}={Describe(property.GetValue(operation))}"))));
 
         Assert.True(differences.Count == 0, details);
     }
