@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Neg.Api.Identity;
+using Neg.Api.Authorization;
 using Neg.Api.Persistence;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -145,6 +146,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddAuthorization();
+builder.Services.AddScoped<IInstitutionAuthorizationService, InstitutionAuthorizationService>();
+builder.Services.AddScoped<IAuthorizationHandler, InstitutionPermissionHandler>();
 
 builder.Services.AddHealthChecks()
     .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"])
