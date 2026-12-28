@@ -33,7 +33,7 @@ public static partial class AuthEndpoints
 
             if (string.IsNullOrWhiteSpace(request.Password))
             {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
+                return (IResult)Results.ValidationProblem(new Dictionary<string, string[]>
                 {
                     ["password"] = ["Password is required."]
                 });
@@ -65,7 +65,7 @@ public static partial class AuthEndpoints
         {
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
             {
-                return Results.Unauthorized();
+                return (IResult)Results.Unauthorized();
             }
 
             var result = await signInManager.PasswordSignInAsync(
