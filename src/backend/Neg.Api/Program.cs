@@ -81,6 +81,12 @@ foreach (var provider in oidcProviders.Providers)
         options.GetClaimsFromUserInfoEndpoint = false;
         options.MapInboundClaims = true;
         options.ProtocolValidator.RequireNonce = true;
+        options.CorrelationCookie.HttpOnly = true;
+        options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.CorrelationCookie.SameSite = SameSiteMode.None;
+        options.NonceCookie.HttpOnly = true;
+        options.NonceCookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.NonceCookie.SameSite = SameSiteMode.None;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -120,7 +126,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.Name = "__Host-NEG.Auth";
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.Path = "/";
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
