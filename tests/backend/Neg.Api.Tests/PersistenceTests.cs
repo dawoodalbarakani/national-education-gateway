@@ -1,9 +1,14 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.DependencyInjection;
 using Neg.Api.Persistence;
 
 namespace Neg.Api.Tests;
 
+[Collection("PostgreSQL integration")]
 public sealed class PersistenceTests : IClassFixture<NegApiFactory>
 {
     private readonly NegApiFactory _factory;
@@ -24,6 +29,45 @@ public sealed class PersistenceTests : IClassFixture<NegApiFactory>
     }
 
     [Fact]
+    public async Task Model_snapshot_matches_the_runtime_model()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<NegDbContext>();
+        var migrationsAssembly = dbContext.GetService<IMigrationsAssembly>();
+        var modelDiffer = dbContext.GetService<IMigrationsModelDiffer>();
+        var runtimeModel = dbContext.GetService<IDesignTimeModel>().Model;
+        var snapshotModel = migrationsAssembly.ModelSnapshot!.Model;
+        var initializedSnapshot = dbContext.GetService<IModelRuntimeInitializer>()
+            .Initialize(snapshotModel, designTime: true);
+
+        var differences = modelDiffer.GetDifferences(
+            initializedSnapshot.GetRelationalModel(),
+            runtimeModel.GetRelationalModel());
+
+        static string Describe(object? value) => value switch
+        {
+            null => "null",
+            Type type => type.FullName ?? type.Name,
+            ColumnOperation column =>
+                $"Column(Name={column.Name}, ClrType={column.ClrType.Name}, StoreType={column.ColumnType}, Nullable={column.IsNullable}, MaxLength={column.MaxLength})",
+            string text => text,
+            _ when value.GetType().IsPrimitive || value is decimal =>
+                Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty,
+            _ => value.GetType().Name
+        };
+
+        var details = string.Join(
+            Environment.NewLine,
+            differences.Select(operation =>
+                $"{operation.GetType().Name}: " + string.Join(", ",
+                    operation.GetType().GetProperties()
+                        .Where(property => property.CanRead && property.GetIndexParameters().Length == 0)
+                        .Select(property => $"{property.Name}={Describe(property.GetValue(operation))}"))));
+
+        Assert.True(differences.Count == 0, details);
+    }
+
+    [Fact]
     public async Task Database_migrations_apply_and_are_recorded()
     {
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -36,5 +80,6 @@ public sealed class PersistenceTests : IClassFixture<NegApiFactory>
 
         Assert.Empty(pendingMigrations);
         Assert.Contains("20261229000000_InitialPersistence", appliedMigrations);
+        Assert.Contains("20261229010000_AddIdentity", appliedMigrations);
     }
 }

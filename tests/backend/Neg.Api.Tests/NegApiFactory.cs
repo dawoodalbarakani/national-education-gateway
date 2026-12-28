@@ -15,7 +15,8 @@ public sealed class NegApiFactory : WebApplicationFactory<Program>
 
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:NegDatabase"] = connectionString
+                ["ConnectionStrings:NegDatabase"] = connectionString,
+                ["Identity:AllowSelfRegistration"] = "true"
             });
         });
     }
