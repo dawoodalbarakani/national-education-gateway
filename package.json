@@ -1,0 +1,12 @@
+{
+  "name": "national-education-gateway",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @neg/web dev",
+    "build:web": "pnpm --filter @neg/web build",
+    "lint:web": "pnpm --filter @neg/web lint",
+    "typecheck:web": "pnpm --filter @neg/web typecheck"
+  }
+}
