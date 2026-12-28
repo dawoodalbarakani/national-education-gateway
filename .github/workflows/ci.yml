@@ -8,10 +8,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     name: Backend build and tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:17-alpine
@@ -44,11 +49,20 @@ jobs:
       - name: Build API
         run: dotnet build src/backend/Neg.Api/Neg.Api.csproj --no-restore --configuration Release
       - name: Test
-        run: dotnet test tests/backend/Neg.Api.Tests/Neg.Api.Tests.csproj --no-restore --configuration Release
+        run: dotnet test tests/backend/Neg.Api.Tests/Neg.Api.Tests.csproj --no-restore --configuration Release --logger "trx;LogFileName=backend-tests.trx" --results-directory TestResults
+      - name: Upload backend test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: TestResults/**/*.trx
+          if-no-files-found: ignore
+          retention-days: 7
 
   frontend:
     name: Frontend checks
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,3 +81,19 @@ jobs:
         run: pnpm typecheck:web
       - name: Build
         run: pnpm build:web
+
+  quality-gate:
+    name: Required quality gate
+    if: always()
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require backend and frontend checks to pass
+        env:
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+        run: |
+          printf "Backend: %s\nFrontend: %s\n" "$BACKEND_RESULT" "$FRONTEND_RESULT"
+          test "$BACKEND_RESULT" = "success"
+          test "$FRONTEND_RESULT" = "success"
