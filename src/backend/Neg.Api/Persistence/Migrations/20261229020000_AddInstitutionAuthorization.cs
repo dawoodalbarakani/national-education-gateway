@@ -140,6 +140,18 @@ public sealed class AddInstitutionAuthorization : Migration
             table: "MembershipRoles",
             columns: new[] { "InstitutionId", "RoleId" });
         migrationBuilder.CreateIndex(
+            name: "IX_MembershipRoles_MembershipId_InstitutionId",
+            table: "MembershipRoles",
+            columns: new[] { "MembershipId", "InstitutionId" });
+        migrationBuilder.CreateIndex(
+            name: "IX_MembershipRoles_RoleId_InstitutionId",
+            table: "MembershipRoles",
+            columns: new[] { "RoleId", "InstitutionId" });
+        migrationBuilder.CreateIndex(
+            name: "IX_RolePermissions_RoleId_InstitutionId",
+            table: "RolePermissions",
+            columns: new[] { "RoleId", "InstitutionId" });
+        migrationBuilder.CreateIndex(
             name: "IX_RolePermissions_InstitutionId_Permission",
             table: "RolePermissions",
             columns: new[] { "InstitutionId", "Permission" });
