@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Neg.Api.Persistence;
 
 namespace Neg.Api.Tests;
 
