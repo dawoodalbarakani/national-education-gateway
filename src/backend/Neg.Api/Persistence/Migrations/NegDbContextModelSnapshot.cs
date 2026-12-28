@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Neg.Api.Identity;
 using Neg.Api.Persistence;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace Neg.Api.Persistence.Migrations;
 
@@ -14,7 +15,8 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
     {
         modelBuilder
             .HasAnnotation("ProductVersion", "10.0.16")
-            .HasAnnotation("Relational:MaxIdentifierLength", 63);
+            .HasAnnotation("Relational:MaxIdentifierLength", 63)
+            .HasAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn);
 
         modelBuilder.Entity<NegUser>(entity =>
         {
@@ -53,7 +55,8 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity<IdentityRoleClaim<Guid>>(entity =>
         {
-            entity.Property<int>("Id").ValueGeneratedOnAdd();
+            entity.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("integer")
+                .HasAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn);
             entity.Property<string>("ClaimType").HasColumnType("text");
             entity.Property<string>("ClaimValue").HasColumnType("text");
             entity.Property<Guid>("RoleId");
