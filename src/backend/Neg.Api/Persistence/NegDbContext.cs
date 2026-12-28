@@ -72,6 +72,8 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
                 .HasForeignKey(assignment => new { assignment.RoleId, assignment.InstitutionId })
                 .HasPrincipalKey(role => new { role.Id, role.InstitutionId })
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(assignment => new { assignment.MembershipId, assignment.InstitutionId });
+            entity.HasIndex(assignment => new { assignment.RoleId, assignment.InstitutionId });
             entity.HasIndex(assignment => new { assignment.InstitutionId, assignment.RoleId });
             entity.ToTable("MembershipRoles");
         });
@@ -85,6 +87,7 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
                 .HasForeignKey(grant => new { grant.RoleId, grant.InstitutionId })
                 .HasPrincipalKey(role => new { role.Id, role.InstitutionId })
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(grant => new { grant.RoleId, grant.InstitutionId });
             entity.HasIndex(grant => new { grant.InstitutionId, grant.Permission });
             entity.ToTable("RolePermissions");
         });
