@@ -1,8 +1,16 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
   font-family: Arial, "Noto Sans Arabic", sans-serif;
   background: #0b1020;
   color: #f4f6fb;
+  --color-background: #0b1020;
+  --color-surface: rgb(17 25 45 / 92%);
+  --color-text: #f4f6fb;
+  --color-muted: #c3ccdc;
+  --color-accent: #9bb8f5;
+  --color-border: rgb(255 255 255 / 12%);
+  --radius-card: 1.5rem;
+  --content-width: 48rem;
 }
 
 * {
@@ -18,27 +26,39 @@ body {
 body {
   background:
     radial-gradient(circle at 80% 10%, rgb(41 71 125 / 28%), transparent 35%),
-    #0b1020;
+    var(--color-background);
+  color: var(--color-text);
+}
+
+a {
+  color: var(--color-accent);
+  text-underline-offset: 0.2em;
+}
+
+a:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 4px;
+  border-radius: 0.25rem;
 }
 
 .page {
   display: grid;
   min-height: 100vh;
   place-items: center;
-  padding: 2rem;
+  padding: clamp(1rem, 4vw, 2rem);
 }
 
 .hero {
-  width: min(100%, 48rem);
-  padding: clamp(2rem, 6vw, 4rem);
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 1.5rem;
-  background: rgb(17 25 45 / 82%);
+  width: min(100%, var(--content-width));
+  padding: clamp(1.5rem, 6vw, 4rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
   box-shadow: 0 24px 80px rgb(0 0 0 / 24%);
 }
 
 .eyebrow {
-  color: #9bb8f5;
+  color: var(--color-accent);
   font-size: 0.875rem;
   letter-spacing: 0.04em;
 }
@@ -46,12 +66,12 @@ body {
 h1 {
   margin: 1rem 0;
   font-size: clamp(2rem, 6vw, 3.5rem);
-  line-height: 1.25;
+  line-height: 1.35;
 }
 
 .description {
   max-width: 38rem;
-  color: #c3ccdc;
+  color: var(--color-muted);
   font-size: 1.125rem;
   line-height: 1.9;
 }
@@ -64,4 +84,31 @@ h1 {
   border-radius: 999px;
   color: #c8d8ff;
   font-size: 0.875rem;
+}
+
+.home-link {
+  display: inline-flex;
+  margin-top: 1.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgb(155 184 245 / 35%);
+  border-radius: 0.75rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero {
+    animation: enter 240ms ease-out both;
+  }
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 }
