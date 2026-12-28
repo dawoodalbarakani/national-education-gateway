@@ -11,6 +11,11 @@
 
 ## Pull requests
 
+- Every pull request must pass `CI / Required quality gate`, which aggregates backend and frontend results.
+- The CI workflow runs PostgreSQL-backed integration tests and uploads backend TRX results for inspection.
+- Repository administrators should require `CI / Required quality gate` in the `main` branch rules.
+
+
 1. Link the relevant GitHub Issue.
 2. Explain the change and its architectural impact.
 3. Include test evidence and any migration or configuration notes.
@@ -22,6 +27,10 @@
 - Node.js 22.
 - pnpm 10.
 - PostgreSQL will be introduced with the persistence foundation; no database is required for the initial health endpoint.
+
+## CI and quality gates
+
+See [CI quality gates](docs/operations/ci-quality-gates.md) for the workflow contract, test infrastructure, and main-branch protection requirements.
 
 ## Initial checks
 
