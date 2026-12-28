@@ -23,6 +23,7 @@ public sealed class OidcAuthenticationTests : IClassFixture<NegApiFactory>
 
         Assert.Equal("https://issuer.example.test", options.Authority);
         Assert.Equal("neg-test-client", options.ClientId);
+        Assert.Equal("/signin-oidc/test", options.CallbackPath);
         Assert.Equal(IdentityConstants.ExternalScheme, options.SignInScheme);
         Assert.Equal(OpenIdConnectResponseType.Code, options.ResponseType);
         Assert.True(options.UsePkce);
@@ -67,6 +68,17 @@ public sealed class OidcAuthenticationTests : IClassFixture<NegApiFactory>
 
         using var response = await client.GetAsync(
             "/api/v1/auth/external/callback?mode=login&provider=test");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Oidc_middleware_rejects_invalid_state_without_correlation_cookie()
+    {
+        using var client = CreateClient();
+
+        using var response = await client.GetAsync(
+            "/signin-oidc/test?code=untrusted-code&state=invalid-state");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
