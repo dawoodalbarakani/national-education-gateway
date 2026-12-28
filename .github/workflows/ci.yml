@@ -44,10 +44,10 @@ jobs:
         run: dotnet tool restore
       - name: Restore
         run: dotnet restore tests/backend/Neg.Api.Tests/Neg.Api.Tests.csproj
-      - name: Validate EF Core migrations
-        run: dotnet ef migrations list --project src/backend/Neg.Api/Neg.Api.csproj
       - name: Build API
         run: dotnet build src/backend/Neg.Api/Neg.Api.csproj --no-restore --configuration Release
+      - name: Validate EF Core migrations
+        run: dotnet ef migrations list --project src/backend/Neg.Api/Neg.Api.csproj
       - name: Test
         run: dotnet test tests/backend/Neg.Api.Tests/Neg.Api.Tests.csproj --no-restore --configuration Release --logger "trx;LogFileName=backend-tests.trx" --results-directory TestResults
       - name: Upload backend test results

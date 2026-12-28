@@ -43,6 +43,29 @@ Public self-registration is disabled by default using `Identity:AllowSelfRegistr
 
 The `AddIdentity` EF Core migration adds the standard ASP.NET Core Identity user, role, claims, login, membership, and token tables. Apply migrations through the deployment migration process; the application does not migrate the database automatically on startup.
 
+## OIDC / OAuth 2.0 federation
+
+OIDC providers are disabled unless explicitly configured. Configure each trusted provider through the deployment secret/configuration store; do not commit client secrets.
+
+Example environment configuration:
+
+- `Authentication__OidcProviders__national__Enabled=true`
+- `Authentication__OidcProviders__national__Authority=https://identity.example.gov`
+- `Authentication__OidcProviders__national__ClientId=<client-id>`
+- `Authentication__OidcProviders__national__ClientSecret=<secret>`
+
+Provider names must be lowercase URL-safe identifiers. The callback URI to register at the identity provider is `https://<neg-host>/signin-oidc/<provider-name>`. The API exposes:
+
+- `GET /api/v1/auth/external/{provider}/challenge` — starts external sign-in.
+- `GET /api/v1/auth/external/{provider}/link` — starts linking for the currently authenticated local user.
+- `GET /api/v1/auth/external/callback` — fixed application callback used after OIDC middleware validates the provider response.
+
+The middleware uses Authorization Code flow with PKCE, HTTPS metadata, signed-token validation, issuer/audience/lifetime validation, nonce validation, and its built-in state/correlation protection. Correlation and nonce cookies are Secure, HttpOnly, and SameSite=None. The first-party application cookie uses SameSite=Lax so the authenticated local session is available on the provider's top-level GET callback during account linking.
+
+The configured scopes are limited to `openid` and `profile`; email is neither required nor used as an account key. External identities are keyed by the provider scheme and the stable OIDC subject. A successful external login requires an existing linked external login. New users are never provisioned automatically and accounts are never linked by matching email. A user must first authenticate locally and explicitly start the link flow.
+
+The login callback returns 204 when the external identity is linked, 409 when it is not linked, and 423 when the local account is locked. The link callback returns 204 on success or 409 when the external identity is already linked. Provider errors return a generic 401 response; implementation details are not exposed.
+
 ## Boundaries
 
-OIDC/OAuth2 federation, MFA enrollment and recovery, institutional memberships, RBAC/ABAC policy evaluation, and administrative account provisioning remain separate delivery issues. The identity user record is not itself an institutional authorization grant.
+MFA enrollment and recovery, institutional memberships, RBAC/ABAC policy evaluation, administrative account provisioning, and provider-initiated single logout remain separate delivery issues. The identity user record is not itself an institutional authorization grant.

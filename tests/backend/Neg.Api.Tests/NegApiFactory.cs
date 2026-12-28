@@ -6,6 +6,14 @@ namespace Neg.Api.Tests;
 
 public sealed class NegApiFactory : WebApplicationFactory<Program>
 {
+    public NegApiFactory()
+    {
+        Environment.SetEnvironmentVariable("Authentication__OidcProviders__test__Enabled", "true");
+        Environment.SetEnvironmentVariable("Authentication__OidcProviders__test__Authority", "https://issuer.example.test");
+        Environment.SetEnvironmentVariable("Authentication__OidcProviders__test__ClientId", "neg-test-client");
+        Environment.SetEnvironmentVariable("Authentication__OidcProviders__test__ClientSecret", "not-a-real-secret");
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureAppConfiguration((_, configuration) =>
@@ -16,7 +24,11 @@ public sealed class NegApiFactory : WebApplicationFactory<Program>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:NegDatabase"] = connectionString,
-                ["Identity:AllowSelfRegistration"] = "true"
+                ["Identity:AllowSelfRegistration"] = "true",
+                ["Authentication:OidcProviders:test:Enabled"] = "true",
+                ["Authentication:OidcProviders:test:Authority"] = "https://issuer.example.test",
+                ["Authentication:OidcProviders:test:ClientId"] = "neg-test-client",
+                ["Authentication:OidcProviders:test:ClientSecret"] = "not-a-real-secret"
             });
         });
     }

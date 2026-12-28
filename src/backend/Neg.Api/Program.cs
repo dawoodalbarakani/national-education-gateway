@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -5,6 +7,8 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Neg.Api.Identity;
 using Neg.Api.Persistence;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -54,16 +58,77 @@ builder.Services
     .AddEntityFrameworkStores<NegDbContext>()
     .AddSignInManager();
 
+var oidcProviders = new OidcProviderRegistry(builder.Configuration);
+builder.Services.AddSingleton(oidcProviders);
+
 builder.Services
     .AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddIdentityCookies();
+
+var authentication = builder.Services.AddAuthentication();
+
+foreach (var provider in oidcProviders.Providers)
+{
+    authentication.AddOpenIdConnect(provider.Scheme, options =>
+    {
+        options.Authority = provider.Authority;
+        options.ClientId = provider.ClientId;
+        options.ClientSecret = provider.ClientSecret;
+        options.SignInScheme = IdentityConstants.ExternalScheme;
+        options.CallbackPath = provider.CallbackPath;
+        options.ResponseType = OpenIdConnectResponseType.Code;
+        options.UsePkce = true;
+        options.RequireHttpsMetadata = true;
+        options.SaveTokens = false;
+        options.GetClaimsFromUserInfoEndpoint = false;
+        options.MapInboundClaims = true;
+        options.ProtocolValidator.RequireNonce = true;
+        options.CorrelationCookie.HttpOnly = true;
+        options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.CorrelationCookie.SameSite = SameSiteMode.None;
+        options.NonceCookie.HttpOnly = true;
+        options.NonceCookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.NonceCookie.SameSite = SameSiteMode.None;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidAudience = provider.ClientId,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            RequireSignedTokens = true,
+            NameClaimType = ClaimTypes.Name,
+            RoleClaimType = ClaimTypes.Role
+        };
+        options.Scope.Clear();
+        options.Scope.Add("openid");
+        options.Scope.Add("profile");
+        options.Events.OnTokenValidated = context =>
+        {
+            var subject = context.Principal?.FindFirst("sub")?.Value
+                ?? context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrWhiteSpace(subject))
+            {
+                context.Fail("The identity provider did not return a subject identifier.");
+            }
+
+            return Task.CompletedTask;
+        };
+        options.Events.OnRemoteFailure = context =>
+        {
+            context.HandleResponse();
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return context.Response.WriteAsJsonAsync(new { error = "external_authentication_failed" });
+        };
+    });
+}
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.Name = "__Host-NEG.Auth";
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.Path = "/";
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
@@ -122,6 +187,7 @@ app.MapGet("/api/v1/system/info", (IOptions<PlatformOptions> options) => Results
 .WithSummary("Returns public platform and API metadata.");
 
 app.MapAuthenticationEndpoints();
+app.MapOidcAuthenticationEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
