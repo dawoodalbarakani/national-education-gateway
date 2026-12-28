@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore tests/backend/Neg.Api.Tests/Neg.Api.Tests.csproj
+      - name: Build API
+        run: dotnet build src/backend/Neg.Api/Neg.Api.csproj --no-restore --configuration Release
+      - name: Test
+        run: dotnet test tests/backend/Neg.Api.Tests/Neg.Api.Tests.csproj --no-restore --configuration Release
+
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Lint
+        run: pnpm lint:web
+      - name: Type check
+        run: pnpm typecheck:web
+      - name: Build
+        run: pnpm build:web
