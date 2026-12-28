@@ -4,6 +4,7 @@ using Neg.Api.Persistence;
 
 namespace Neg.Api.Tests;
 
+[Collection("PostgreSQL integration")]
 public sealed class PersistenceTests : IClassFixture<NegApiFactory>
 {
     private readonly NegApiFactory _factory;
