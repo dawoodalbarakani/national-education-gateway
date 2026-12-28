@@ -81,5 +81,6 @@ public sealed class PersistenceTests : IClassFixture<NegApiFactory>
         Assert.Empty(pendingMigrations);
         Assert.Contains("20261229000000_InitialPersistence", appliedMigrations);
         Assert.Contains("20261229010000_AddIdentity", appliedMigrations);
+        Assert.Contains("20261229020000_AddInstitutionAuthorization", appliedMigrations);
     }
 }
