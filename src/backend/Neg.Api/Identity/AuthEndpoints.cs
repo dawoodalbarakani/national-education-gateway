@@ -19,13 +19,13 @@ public static partial class AuthEndpoints
         {
             if (!configuration.GetValue<bool>("Identity:AllowSelfRegistration"))
             {
-                return Results.NotFound();
+                return (IResult)Results.NotFound();
             }
 
             var username = request.Username?.Trim();
             if (string.IsNullOrWhiteSpace(username) || !ValidUsername.IsMatch(username))
             {
-                return Results.ValidationProblem(new Dictionary<string, string[]>
+                return (IResult)Results.ValidationProblem(new Dictionary<string, string[]>
                 {
                     ["username"] = ["Username must be 3-64 characters and contain only letters, digits, dot, underscore, or hyphen."]
                 });
@@ -50,12 +50,12 @@ public static partial class AuthEndpoints
             var result = await userManager.CreateAsync(user, request.Password);
             if (!result.Succeeded)
             {
-                return Results.ValidationProblem(result.Errors
+                return (IResult)Results.ValidationProblem(result.Errors
                     .GroupBy(error => error.Code)
                     .ToDictionary(grouping => grouping.Key, grouping => grouping.Select(error => error.Description).ToArray()));
             }
 
-            return Results.Created($"/api/v1/auth/users/{user.Id}", new { id = user.Id, username = user.UserName });
+            return (IResult)Results.Created($"/api/v1/auth/users/{user.Id}", new { id = user.Id, username = user.UserName });
         })
         .WithName("RegisterUser");
 
@@ -74,7 +74,7 @@ public static partial class AuthEndpoints
                 isPersistent: false,
                 lockoutOnFailure: true);
 
-            return result.Succeeded ? Results.NoContent() : Results.Unauthorized();
+            return result.Succeeded ? (IResult)Results.NoContent() : Results.Unauthorized();
         })
         .WithName("LoginWithUsername");
 
@@ -90,7 +90,7 @@ public static partial class AuthEndpoints
         {
             var username = principal.Identity?.Name;
             return string.IsNullOrWhiteSpace(username)
-                ? Results.Unauthorized()
+                ? (IResult)Results.Unauthorized()
                 : Results.Ok(new { username });
         })
         .RequireAuthorization()
