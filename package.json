@@ -7,6 +7,7 @@
     "dev:web": "pnpm --filter @neg/web dev",
     "build:web": "pnpm --filter @neg/web build",
     "lint:web": "pnpm --filter @neg/web lint",
-    "typecheck:web": "pnpm --filter @neg/web typecheck"
+    "typecheck:web": "pnpm --filter @neg/web typecheck",
+    "test:web": "node --test tests/frontend/*.test.mjs"
   }
 }
