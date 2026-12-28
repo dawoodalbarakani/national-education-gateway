@@ -150,6 +150,8 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<Guid>("RoleId");
             entity.HasKey("MembershipId", "RoleId");
             entity.HasIndex("InstitutionId", "RoleId");
+            entity.HasIndex("MembershipId", "InstitutionId");
+            entity.HasIndex("RoleId", "InstitutionId");
             entity.ToTable("MembershipRoles");
         });
 
@@ -160,6 +162,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<Guid>("RoleId");
             entity.HasKey("RoleId", "Permission");
             entity.HasIndex("InstitutionId", "Permission");
+            entity.HasIndex("RoleId", "InstitutionId");
             entity.ToTable("RolePermissions");
         });
 
