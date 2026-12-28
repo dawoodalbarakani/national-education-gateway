@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
-using Microsoft.EntityFrameworkCore;
+using Neg.Api.Identity;
 using Neg.Api.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,6 +34,43 @@ if (string.IsNullOrWhiteSpace(databaseConnectionString))
 builder.Services.AddDbContext<NegDbContext>(options =>
     options.UseNpgsql(databaseConnectionString));
 
+builder.Services
+    .AddIdentityCore<NegUser>(options =>
+    {
+        options.User.RequireUniqueEmail = false;
+        options.User.AllowedUserNameCharacters =
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._";
+        options.Password.RequiredLength = 12;
+        options.Password.RequiredUniqueChars = 4;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireNonAlphanumeric = true;
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    })
+    .AddRoles<IdentityRole<Guid>>()
+    .AddEntityFrameworkStores<NegDbContext>()
+    .AddSignInManager();
+
+builder.Services
+    .AddAuthentication(IdentityConstants.ApplicationScheme)
+    .AddIdentityCookies();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "__Host-NEG.Auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.Path = "/";
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.SlidingExpiration = true;
+});
+
+builder.Services.AddAuthorization();
+
 builder.Services.AddHealthChecks()
     .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"])
     .AddDbContextCheck<NegDbContext>("database", tags: ["ready"]);
@@ -51,6 +90,8 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/", (IOptions<PlatformOptions> options) => Results.Ok(new
 {
@@ -69,6 +110,8 @@ app.MapGet("/api/v1/system/info", (IOptions<PlatformOptions> options) => Results
 .WithName("GetSystemInfo")
 .WithTags("System")
 .WithSummary("Returns public platform and API metadata.");
+
+app.MapAuthenticationEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
