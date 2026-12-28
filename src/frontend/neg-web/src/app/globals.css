@@ -1,0 +1,67 @@
+:root {
+  color-scheme: light dark;
+  font-family: Arial, "Noto Sans Arabic", sans-serif;
+  background: #0b1020;
+  color: #f4f6fb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background:
+    radial-gradient(circle at 80% 10%, rgb(41 71 125 / 28%), transparent 35%),
+    #0b1020;
+}
+
+.page {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 2rem;
+}
+
+.hero {
+  width: min(100%, 48rem);
+  padding: clamp(2rem, 6vw, 4rem);
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 1.5rem;
+  background: rgb(17 25 45 / 82%);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 24%);
+}
+
+.eyebrow {
+  color: #9bb8f5;
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+}
+
+h1 {
+  margin: 1rem 0;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1.25;
+}
+
+.description {
+  max-width: 38rem;
+  color: #c3ccdc;
+  font-size: 1.125rem;
+  line-height: 1.9;
+}
+
+.status {
+  display: inline-flex;
+  margin-top: 1.5rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid rgb(155 184 245 / 35%);
+  border-radius: 999px;
+  color: #c8d8ff;
+  font-size: 0.875rem;
+}
