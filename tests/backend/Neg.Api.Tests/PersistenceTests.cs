@@ -37,9 +37,11 @@ public sealed class PersistenceTests : IClassFixture<NegApiFactory>
         var modelDiffer = dbContext.GetService<IMigrationsModelDiffer>();
         var runtimeModel = dbContext.GetService<IDesignTimeModel>().Model;
         var snapshotModel = migrationsAssembly.ModelSnapshot!.Model;
+        var initializedSnapshot = dbContext.GetService<IModelRuntimeInitializer>()
+            .Initialize(snapshotModel, designTime: true);
 
         var differences = modelDiffer.GetDifferences(
-            snapshotModel.GetRelationalModel(),
+            initializedSnapshot.GetRelationalModel(),
             runtimeModel.GetRelationalModel());
 
         var details = string.Join(
