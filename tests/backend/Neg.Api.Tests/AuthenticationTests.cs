@@ -1,9 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Neg.Api.Persistence;
 
 namespace Neg.Api.Tests;
 
+[Collection("PostgreSQL integration")]
 public sealed class AuthenticationTests : IClassFixture<NegApiFactory>
 {
     private readonly NegApiFactory _factory;
@@ -13,6 +17,7 @@ public sealed class AuthenticationTests : IClassFixture<NegApiFactory>
     [Fact]
     public async Task User_can_register_and_sign_in_with_username_without_email()
     {
+        await EnsureDatabaseAsync();
         using var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
         {
             HandleCookies = true,
@@ -53,6 +58,7 @@ public sealed class AuthenticationTests : IClassFixture<NegApiFactory>
     [Fact]
     public async Task Login_rejects_invalid_password_without_authenticating_user()
     {
+        await EnsureDatabaseAsync();
         using var client = _factory.CreateClient();
         var username = $"neg-user-{Guid.NewGuid():N}";
 
@@ -78,6 +84,7 @@ public sealed class AuthenticationTests : IClassFixture<NegApiFactory>
     [InlineData("contains spaces")]
     public async Task Registration_rejects_invalid_usernames(string username)
     {
+        await EnsureDatabaseAsync();
         using var client = _factory.CreateClient();
         using var response = await client.PostAsJsonAsync("/api/v1/auth/register", new
         {
@@ -86,5 +93,12 @@ public sealed class AuthenticationTests : IClassFixture<NegApiFactory>
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private async Task EnsureDatabaseAsync()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
+        await database.Database.MigrateAsync();
     }
 }
