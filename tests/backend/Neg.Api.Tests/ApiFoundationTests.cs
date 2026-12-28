@@ -1,15 +1,14 @@
 using System.Net;
 using System.Text.Json;
 
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Neg.Api.Tests;
 
-public sealed class ApiFoundationTests : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ApiFoundationTests : IClassFixture<NegApiFactory>
 {
     private readonly HttpClient _client;
 
-    public ApiFoundationTests(WebApplicationFactory<Program> factory)
+    public ApiFoundationTests(NegApiFactory factory)
     {
         _client = factory.CreateClient();
     }
