@@ -61,9 +61,11 @@ builder.Services
 var oidcProviders = new OidcProviderRegistry(builder.Configuration);
 builder.Services.AddSingleton(oidcProviders);
 
-var authentication = builder.Services
+builder.Services
     .AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddIdentityCookies();
+
+var authentication = builder.Services.AddAuthentication();
 
 foreach (var provider in oidcProviders.Providers)
 {
