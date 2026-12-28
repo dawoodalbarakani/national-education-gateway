@@ -79,8 +79,8 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity<IdentityUserLogin<Guid>>(entity =>
         {
-            entity.Property<string>("LoginProvider").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
-            entity.Property<string>("ProviderKey").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
+            entity.Property<string>("LoginProvider").IsRequired().HasColumnType("text");
+            entity.Property<string>("ProviderKey").IsRequired().HasColumnType("text");
             entity.Property<string>("ProviderDisplayName").HasColumnType("text");
             entity.Property<Guid>("UserId");
             entity.HasKey("LoginProvider", "ProviderKey");
@@ -100,8 +100,8 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity<IdentityUserToken<Guid>>(entity =>
         {
             entity.Property<Guid>("UserId");
-            entity.Property<string>("LoginProvider").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
-            entity.Property<string>("Name").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
+            entity.Property<string>("LoginProvider").IsRequired().HasColumnType("text");
+            entity.Property<string>("Name").IsRequired().HasColumnType("text");
             entity.Property<string>("Value").HasColumnType("text");
             entity.HasKey("UserId", "LoginProvider", "Name");
             entity.ToTable("AspNetUserTokens");
