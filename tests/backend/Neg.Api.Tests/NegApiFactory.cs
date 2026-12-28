@@ -16,7 +16,11 @@ public sealed class NegApiFactory : WebApplicationFactory<Program>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:NegDatabase"] = connectionString,
-                ["Identity:AllowSelfRegistration"] = "true"
+                ["Identity:AllowSelfRegistration"] = "true",
+                ["Authentication:OidcProviders:test:Enabled"] = "true",
+                ["Authentication:OidcProviders:test:Authority"] = "https://issuer.example.test",
+                ["Authentication:OidcProviders:test:ClientId"] = "neg-test-client",
+                ["Authentication:OidcProviders:test:ClientSecret"] = "not-a-real-secret"
             });
         });
     }
