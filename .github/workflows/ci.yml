@@ -94,6 +94,6 @@ jobs:
           BACKEND_RESULT: ${{ needs.backend.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
         run: |
-          printf "Backend: %s\\nFrontend: %s\\n" "$BACKEND_RESULT" "$FRONTEND_RESULT"
+          printf "Backend: %s\nFrontend: %s\n" "$BACKEND_RESULT" "$FRONTEND_RESULT"
           test "$BACKEND_RESULT" = "success"
           test "$FRONTEND_RESULT" = "success"
