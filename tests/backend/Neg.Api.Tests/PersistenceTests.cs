@@ -1,4 +1,8 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Neg.Api.Persistence;
 
@@ -22,6 +26,28 @@ public sealed class PersistenceTests : IClassFixture<NegApiFactory>
 
         Assert.Equal("Npgsql.EntityFrameworkCore.PostgreSQL", dbContext.Database.ProviderName);
         Assert.True(await dbContext.Database.CanConnectAsync());
+    }
+
+    [Fact]
+    public async Task Model_snapshot_matches_the_runtime_model()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<NegDbContext>();
+        var migrationsAssembly = dbContext.GetService<IMigrationsAssembly>();
+        var modelDiffer = dbContext.GetService<IMigrationsModelDiffer>();
+        var runtimeModel = dbContext.GetService<IDesignTimeModel>().Model;
+        var snapshotModel = migrationsAssembly.ModelSnapshot!.Model;
+
+        var differences = modelDiffer.GetDifferences(
+            snapshotModel.GetRelationalModel(),
+            runtimeModel.GetRelationalModel());
+
+        var details = string.Join(
+            Environment.NewLine,
+            differences.Select(operation =>
+                $"{operation.GetType().Name}: {JsonSerializer.Serialize(operation, operation.GetType())}"));
+
+        Assert.True(differences.Count == 0, details);
     }
 
     [Fact]
