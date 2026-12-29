@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Neg.Api.Identity;
+using Neg.Api.Federation;
 using Neg.Api.Authorization;
 using Neg.Api.Registry;
 using Neg.Api.Persistence;
