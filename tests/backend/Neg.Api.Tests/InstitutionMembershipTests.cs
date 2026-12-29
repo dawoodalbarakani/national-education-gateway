@@ -158,6 +158,24 @@ public sealed class InstitutionMembershipTests : IClassFixture<NegApiFactory>
     }
 
     [Fact]
+    public async Task Membership_lookup_is_bound_to_the_route_institution()
+    {
+        var fixture = await CreateManagerFixtureAsync();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<IInstitutionMembershipService>();
+        var created = await CreateTargetMembershipAsync(scope.ServiceProvider, service, fixture);
+
+        var result = await service.GetAsync(
+            CreatePrincipal(fixture.ManagerId),
+            Guid.NewGuid(),
+            created.Id,
+            "neg-membership-cross-tenant");
+
+        Assert.Equal(404, result.StatusCode);
+        Assert.Equal("membership_not_found", result.ErrorCode);
+    }
+
+    [Fact]
     public async Task Membership_management_requires_institution_scoped_permission()
     {
         var fixture = await CreateManagerFixtureAsync(grantManagementPermissions: false);
