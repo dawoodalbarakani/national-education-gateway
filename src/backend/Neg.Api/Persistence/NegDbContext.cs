@@ -32,8 +32,7 @@ public sealed class NegDbContext(
     {
         var tenantWrites = ChangeTracker.Entries()
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
-            .Select(entry => (Entry: entry, TenantId: GetEntityTenantId(entry.Entity)))
-            .Where(item => item.TenantId.HasValue)
+            .Where(entry => IsTenantScopedEntity(entry.Entity))
             .ToArray();
 
         if (tenantWrites.Length == 0) return;
@@ -44,23 +43,28 @@ public sealed class NegDbContext(
             return;
         }
 
-        var tenantId = tenantContext.InstitutionId;
-        foreach (var item in tenantWrites)
-        {
-            if (item.TenantId != tenantId)
-                throw new UnauthorizedAccessException("A persistence write cannot cross the resolved institution tenant boundary.");
-        }
+        var tenantId = tenantContext.InstitutionId!.Value;
+        if (tenantWrites.Any(entry => !IsWithinTenant(entry.Entity, tenantId)))
+            throw new UnauthorizedAccessException("A persistence write cannot cross the resolved institution tenant boundary.");
     }
 
-    private static Guid? GetEntityTenantId(object entity) => entity switch
+    private static bool IsTenantScopedEntity(object entity) => entity is
+        InstitutionMembership or InstitutionMembershipLifecycleEvent or InstitutionRole
+        or MembershipRole or RolePermission or AuthorizationDecisionAudit
+        or InstitutionDataSharingPolicy or DataSharingRequest or DataSharingAuditEvent;
+
+    private static bool IsWithinTenant(object entity, Guid tenantId) => entity switch
     {
-        InstitutionMembership value => value.InstitutionId,
-        InstitutionMembershipLifecycleEvent value => value.InstitutionId,
-        InstitutionRole value => value.InstitutionId,
-        MembershipRole value => value.InstitutionId,
-        RolePermission value => value.InstitutionId,
-        AuthorizationDecisionAudit value => value.InstitutionId,
-        _ => null
+        InstitutionMembership value => value.InstitutionId == tenantId,
+        InstitutionMembershipLifecycleEvent value => value.InstitutionId == tenantId,
+        InstitutionRole value => value.InstitutionId == tenantId,
+        MembershipRole value => value.InstitutionId == tenantId,
+        RolePermission value => value.InstitutionId == tenantId,
+        AuthorizationDecisionAudit value => value.InstitutionId == tenantId,
+        InstitutionDataSharingPolicy value => value.OwnerInstitutionId == tenantId,
+        DataSharingRequest value => value.OwnerInstitutionId == tenantId || value.RequesterInstitutionId == tenantId,
+        DataSharingAuditEvent value => value.OwnerInstitutionId == tenantId || value.RecipientInstitutionId == tenantId,
+        _ => false
     };
 
     public DbSet<InstitutionMembership> InstitutionMemberships => Set<InstitutionMembership>();
@@ -76,6 +80,9 @@ public sealed class NegDbContext(
     public DbSet<AdministrativeUnit> AdministrativeUnits => Set<AdministrativeUnit>();
     public DbSet<EducationalInstitutionType> EducationalInstitutionTypes => Set<EducationalInstitutionType>();
     public DbSet<EducationalInstitution> EducationalInstitutions => Set<EducationalInstitution>();
+    public DbSet<InstitutionDataSharingPolicy> InstitutionDataSharingPolicies => Set<InstitutionDataSharingPolicy>();
+    public DbSet<DataSharingRequest> DataSharingRequests => Set<DataSharingRequest>();
+    public DbSet<DataSharingAuditEvent> DataSharingAuditEvents => Set<DataSharingAuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -342,6 +349,94 @@ public sealed class NegDbContext(
             entity.ToTable("EducationalInstitutions", table =>
                 table.HasCheckConstraint("CK_EducationalInstitutions_Validity",
                     "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\""));
+        });
+
+        builder.Entity<InstitutionDataSharingPolicy>(entity =>
+        {
+            entity.HasKey(policy => policy.Id);
+            entity.Property(policy => policy.DataDomain).HasMaxLength(64).IsRequired();
+            entity.Property(policy => policy.Purpose).HasMaxLength(64).IsRequired();
+            entity.Property(policy => policy.Scope).IsRequired();
+            entity.Property(policy => policy.MaximumClassification).IsRequired();
+            entity.Property(policy => policy.RetentionDays).IsRequired();
+            entity.Property(policy => policy.Status).IsRequired();
+            entity.Property(policy => policy.ValidFrom).IsRequired();
+            entity.Property(policy => policy.ApprovedAt).IsRequired();
+            entity.Property(policy => policy.CreatedAt).IsRequired();
+            entity.Property(policy => policy.RevocationReason).HasMaxLength(256);
+            entity.Property(policy => policy.Version).IsConcurrencyToken();
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(policy => policy.OwnerInstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(policy => policy.RecipientInstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(policy => new
+                { policy.OwnerInstitutionId, policy.RecipientInstitutionId, policy.DataDomain, policy.Purpose, policy.Status });
+            entity.ToTable("InstitutionDataSharingPolicies", table =>
+            {
+                table.HasCheckConstraint("CK_InstitutionDataSharingPolicies_Retention",
+                    "\"RetentionDays\" >= 1 AND \"RetentionDays\" <= 3650");
+                table.HasCheckConstraint("CK_InstitutionDataSharingPolicies_Classification",
+                    "\"MaximumClassification\" BETWEEN 1 AND 4");
+                table.HasCheckConstraint("CK_InstitutionDataSharingPolicies_Scope",
+                    "(\"Scope\" = 1 AND \"RecipientInstitutionId\" IS NOT NULL AND \"OwnerInstitutionId\" <> \"RecipientInstitutionId\") OR (\"Scope\" = 2 AND \"RecipientInstitutionId\" IS NULL AND \"MinimumAggregationGroupSize\" >= 10)");
+            });
+        });
+
+        builder.Entity<DataSharingRequest>(entity =>
+        {
+            entity.HasKey(request => request.Id);
+            entity.Property(request => request.DataDomain).HasMaxLength(64).IsRequired();
+            entity.Property(request => request.Purpose).HasMaxLength(64).IsRequired();
+            entity.Property(request => request.Reason).HasMaxLength(256).IsRequired();
+            entity.Property(request => request.DecisionReason).HasMaxLength(256);
+            entity.Property(request => request.Scope).IsRequired();
+            entity.Property(request => request.RequestedClassification).IsRequired();
+            entity.Property(request => request.RequestedRetentionDays).IsRequired();
+            entity.Property(request => request.Status).IsRequired();
+            entity.Property(request => request.CreatedAt).IsRequired();
+            entity.Property(request => request.UpdatedAt).IsRequired();
+            entity.Property(request => request.Version).IsConcurrencyToken();
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(request => request.RequesterInstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(request => request.OwnerInstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(request => request.RecipientInstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<InstitutionDataSharingPolicy>().WithMany()
+                .HasForeignKey(request => request.PolicyId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(request => new { request.RequesterInstitutionId, request.Status, request.CreatedAt });
+            entity.HasIndex(request => new { request.OwnerInstitutionId, request.Status, request.CreatedAt });
+            entity.ToTable("DataSharingRequests", table =>
+            {
+                table.HasCheckConstraint("CK_DataSharingRequests_Retention",
+                    "\"RequestedRetentionDays\" >= 1 AND \"RequestedRetentionDays\" <= 3650");
+                table.HasCheckConstraint("CK_DataSharingRequests_Classification",
+                    "\"RequestedClassification\" BETWEEN 1 AND 4");
+                table.HasCheckConstraint("CK_DataSharingRequests_Scope",
+                    "(\"Scope\" = 1 AND \"RecipientInstitutionId\" = \"RequesterInstitutionId\" AND \"OwnerInstitutionId\" <> \"RequesterInstitutionId\" AND \"AggregationGroupSize\" IS NULL) OR (\"Scope\" = 2 AND \"RecipientInstitutionId\" IS NULL AND \"OwnerInstitutionId\" = \"RequesterInstitutionId\" AND \"AggregationGroupSize\" >= 10)");
+            });
+        });
+
+        builder.Entity<DataSharingAuditEvent>(entity =>
+        {
+            entity.HasKey(entry => entry.Id);
+            entity.Property(entry => entry.Action).HasMaxLength(32).IsRequired();
+            entity.Property(entry => entry.ReasonCode).HasMaxLength(64).IsRequired();
+            entity.Property(entry => entry.Reason).HasMaxLength(256);
+            entity.Property(entry => entry.CorrelationId).HasMaxLength(64);
+            entity.Property(entry => entry.Scope).IsRequired();
+            entity.Property(entry => entry.OccurredAt).IsRequired();
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(entry => entry.OwnerInstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(entry => entry.RecipientInstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<DataSharingRequest>().WithMany()
+                .HasForeignKey(entry => entry.RequestId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<InstitutionDataSharingPolicy>().WithMany()
+                .HasForeignKey(entry => entry.PolicyId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(entry => new { entry.OwnerInstitutionId, entry.OccurredAt });
+            entity.HasIndex(entry => new { entry.RecipientInstitutionId, entry.OccurredAt });
+            entity.ToTable("DataSharingAuditEvents");
         });
     }
 }
