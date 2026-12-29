@@ -192,6 +192,44 @@ public sealed class AuthorizationTests : IClassFixture<NegApiFactory>
     }
 
     [Fact]
+    public async Task Membership_in_one_institution_cannot_authorize_another_institution()
+    {
+        var fixture = await CreateFixtureAsync("documents:read:any");
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
+
+        var result = await authorization.AuthorizeAsync(
+            CreatePrincipal(fixture.UserId),
+            new InstitutionAuthorizationResource(
+                Guid.NewGuid(), Guid.NewGuid(), null, fixture.DepartmentId, 0),
+            new InstitutionPermissionRequirement("documents", "read"));
+
+        Assert.False(result.Succeeded);
+    }
+
+    [Fact]
+    public async Task Unauthenticated_principal_is_denied_and_audited()
+    {
+        var fixture = await CreateFixtureAsync("documents:read:any");
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<IInstitutionAuthorizationService>();
+        var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
+        var resource = new InstitutionAuthorizationResource(
+            fixture.InstitutionId, Guid.NewGuid(), null, fixture.DepartmentId, 0, "neg-authz-anonymous");
+
+        var decision = await service.EvaluateAsync(
+            new ClaimsPrincipal(new ClaimsIdentity()),
+            resource,
+            "documents",
+            "read");
+
+        Assert.False(decision.Allowed);
+        Assert.Equal("unauthenticated", decision.ReasonCode);
+        Assert.True(await database.AuthorizationDecisionAudits.AnyAsync(
+            entry => entry.CorrelationId == "neg-authz-anonymous" && !entry.Allowed));
+    }
+
+    [Fact]
     public async Task Role_assignment_cannot_cross_institution_boundary()
     {
         var fixture = await CreateFixtureAsync("documents:read:any");
