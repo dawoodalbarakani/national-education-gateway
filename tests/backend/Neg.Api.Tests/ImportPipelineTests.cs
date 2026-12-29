@@ -81,6 +81,7 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
         Assert.Single(attempts.Data!);
         Assert.Equal(ImportAttemptOutcome.Imported, attempts.Data[0].Outcome);
         Assert.Equal("neg020-process", attempts.Data[0].CorrelationId);
+        Assert.Equal(seed.UserId, attempts.Data[0].ActorUserId);
 
         var duplicateBatch = await CreateBatchAsync(service, actor, seed.InstitutionId,
             "import-idempotency-0002", ImportMode.CreateOnly,
