@@ -105,12 +105,12 @@ export default function NationalAdminWorkspace() {
     }
   }, []);
 
-  const search = useCallback(async (nextPage = 1) => {
+  const search = useCallback(async (nextPage: number, searchQuery: string, searchStatus: string) => {
     setBusy(true);
     setError("");
     const params = new URLSearchParams({ page: String(nextPage), pageSize: "25" });
-    if (query.trim()) params.set("query", query.trim());
-    if (status) params.set("status", status);
+    if (searchQuery.trim()) params.set("query", searchQuery.trim());
+    if (searchStatus) params.set("status", searchStatus);
     try {
       const data = await api<SearchResponse>(`/api/v1/admin/institutions/search?${params.toString()}`);
       setResults(data);
@@ -121,7 +121,7 @@ export default function NationalAdminWorkspace() {
     } finally {
       setBusy(false);
     }
-  }, [query, status]);
+  }, []);
 
   const openInstitution = useCallback(async (institution: Institution) => {
     setSelected(institution);
@@ -141,7 +141,7 @@ export default function NationalAdminWorkspace() {
 
   useEffect(() => {
     void loadSummary();
-    void search(1);
+    void search(1, "", "");
   }, [loadSummary, search]);
 
   return (
@@ -209,7 +209,7 @@ export default function NationalAdminWorkspace() {
                   </tr>)}</tbody>
                 </table>
               </div>
-              <div className={styles.pagination}><span>الصفحة {page.toLocaleString("ar")} من {Math.max(results.totalPages, 1).toLocaleString("ar")}</span><div><button className={styles.secondaryButton} type="button" disabled={page <= 1 || busy} onClick={() => void search(page - 1)}>السابق</button><button className={styles.secondaryButton} type="button" disabled={page >= results.totalPages || busy} onClick={() => void search(page + 1)}>التالي</button></div></div>
+              <div className={styles.pagination}><span>الصفحة {page.toLocaleString("ar")} من {Math.max(results.totalPages, 1).toLocaleString("ar")}</span><div><button className={styles.secondaryButton} type="button" disabled={page <= 1 || busy} onClick={() => void search(page - 1, query, status)}>السابق</button><button className={styles.secondaryButton} type="button" disabled={page >= results.totalPages || busy} onClick={() => void search(page + 1, query, status)}>التالي</button></div></div>
             </>
           )}
         </section>
