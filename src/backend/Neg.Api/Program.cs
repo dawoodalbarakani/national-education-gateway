@@ -62,7 +62,7 @@ builder.Services
     .AddDefaultTokenProviders();
 
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
-    options.ValidationInterval = TimeSpan.FromMinutes(5));
+    options.ValidationInterval = TimeSpan.Zero);
 
 var oidcProviders = new OidcProviderRegistry(builder.Configuration);
 builder.Services.AddSingleton(oidcProviders);
