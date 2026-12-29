@@ -217,13 +217,15 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
             await database.SaveChangesAsync();
         }
 
-        var retried = await service.RetryFailedAsync(actor, seed.InstitutionId, retryBatch.Data.Batch.Id, "neg020-retry");
+        await using var retryServiceScope = _factory.Services.CreateAsyncScope();
+        var retryService = retryServiceScope.ServiceProvider.GetRequiredService<IImportService>();
+        var retried = await retryService.RetryFailedAsync(actor, seed.InstitutionId, retryBatch.Data.Batch.Id, "neg020-retry");
         Assert.Equal(200, retried.StatusCode);
         Assert.Equal(ImportBatchStatus.Completed, retried.Data!.Batch.Status);
         Assert.Equal(ImportRecordStatus.Imported, retried.Data.Records[0].Status);
         Assert.Equal(2, retried.Data.Records[0].AttemptCount);
 
-        var retryAttempts = await service.ListAttemptsAsync(actor, seed.InstitutionId, retryBatch.Data.Batch.Id, "neg020-retry-attempts");
+        var retryAttempts = await retryService.ListAttemptsAsync(actor, seed.InstitutionId, retryBatch.Data.Batch.Id, "neg020-retry-attempts");
         Assert.Equal(2, retryAttempts.Data!.Count);
         Assert.Contains(retryAttempts.Data, attempt => attempt.Outcome == ImportAttemptOutcome.Failed);
         Assert.Contains(retryAttempts.Data, attempt => attempt.Outcome == ImportAttemptOutcome.Imported);
@@ -260,7 +262,9 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
             }
             await database.SaveChangesAsync();
         }
-        var exhaustedRetry = await service.RetryFailedAsync(actor, seed.InstitutionId,
+        await using var exhaustedRetryScope = _factory.Services.CreateAsyncScope();
+        var exhaustedService = exhaustedRetryScope.ServiceProvider.GetRequiredService<IImportService>();
+        var exhaustedRetry = await exhaustedService.RetryFailedAsync(actor, seed.InstitutionId,
             exhaustedBatch.Data.Batch.Id, "neg020-retry-exhausted");
         Assert.Equal(409, exhaustedRetry.StatusCode);
         Assert.Equal("maximum_import_attempts_exceeded", exhaustedRetry.ErrorCode);
