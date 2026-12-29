@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Neg.Api.Identity;
+using Neg.Api.Authorization;
 using Neg.Api.Persistence;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -106,6 +107,105 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.HasKey("UserId", "LoginProvider", "Name");
             entity.ToTable("AspNetUserTokens");
         });
+
+        modelBuilder.Entity<InstitutionMembership>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<int>("ClearanceLevel");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid?>("DepartmentId");
+            entity.Property<DateTimeOffset?>("ExpiresAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("InstitutionId");
+            entity.Property<InstitutionMembershipStatus>("Status").HasColumnType("integer");
+            entity.Property<Guid>("UserId");
+            entity.HasKey("Id");
+            entity.HasAlternateKey("Id", "InstitutionId");
+            entity.HasIndex("InstitutionId", "Status");
+            entity.HasIndex("UserId", "InstitutionId");
+            entity.ToTable("InstitutionMemberships", table =>
+            {
+                table.HasCheckConstraint("CK_InstitutionMemberships_ClearanceLevel",
+                    "\"ClearanceLevel\" >= 0 AND \"ClearanceLevel\" <= 4");
+            });
+        });
+
+        modelBuilder.Entity<InstitutionRole>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("InstitutionId");
+            entity.Property<bool>("IsSystemRole");
+            entity.Property<string>("Key").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("Name").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
+            entity.HasKey("Id");
+            entity.HasAlternateKey("Id", "InstitutionId");
+            entity.HasIndex("InstitutionId", "Key").IsUnique();
+            entity.ToTable("InstitutionRoles");
+        });
+
+        modelBuilder.Entity<MembershipRole>(entity =>
+        {
+            entity.Property<Guid>("InstitutionId");
+            entity.Property<Guid>("MembershipId");
+            entity.Property<Guid>("RoleId");
+            entity.HasKey("MembershipId", "RoleId");
+            entity.HasIndex("InstitutionId", "RoleId");
+            entity.HasIndex("MembershipId", "InstitutionId");
+            entity.HasIndex("RoleId", "InstitutionId");
+            entity.ToTable("MembershipRoles");
+        });
+
+        modelBuilder.Entity<RolePermission>(entity =>
+        {
+            entity.Property<Guid>("InstitutionId");
+            entity.Property<string>("Permission").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+            entity.Property<Guid>("RoleId");
+            entity.HasKey("RoleId", "Permission");
+            entity.HasIndex("InstitutionId", "Permission");
+            entity.HasIndex("RoleId", "InstitutionId");
+            entity.ToTable("RolePermissions");
+        });
+
+        modelBuilder.Entity<AuthorizationDecisionAudit>(entity =>
+        {
+            entity.Property<string>("Action").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<bool>("Allowed");
+            entity.Property<string>("CorrelationId").HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<DateTimeOffset>("EvaluatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid?>("InstitutionId");
+            entity.Property<Guid?>("ResourceId");
+            entity.Property<string>("PermissionKey").HasMaxLength(160).HasColumnType("character varying(160)");
+            entity.Property<string>("ReasonCode").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("ResourceType").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<Guid?>("UserId");
+            entity.HasKey("Id");
+            entity.HasIndex("InstitutionId", "EvaluatedAt");
+            entity.HasIndex("UserId", "EvaluatedAt");
+            entity.ToTable("AuthorizationDecisionAudits");
+        });
+
+        modelBuilder.Entity<InstitutionMembership>()
+            .HasOne<NegUser>().WithMany().HasForeignKey("UserId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<MembershipRole>()
+            .HasOne<InstitutionMembership>().WithMany()
+            .HasForeignKey("MembershipId", "InstitutionId")
+            .HasPrincipalKey("Id", "InstitutionId")
+            .OnDelete(DeleteBehavior.Cascade).IsRequired();
+
+        modelBuilder.Entity<MembershipRole>()
+            .HasOne<InstitutionRole>().WithMany()
+            .HasForeignKey("RoleId", "InstitutionId")
+            .HasPrincipalKey("Id", "InstitutionId")
+            .OnDelete(DeleteBehavior.Cascade).IsRequired();
+
+        modelBuilder.Entity<RolePermission>()
+            .HasOne<InstitutionRole>().WithMany()
+            .HasForeignKey("RoleId", "InstitutionId")
+            .HasPrincipalKey("Id", "InstitutionId")
+            .OnDelete(DeleteBehavior.Cascade).IsRequired();
 
         modelBuilder.Entity<IdentityRoleClaim<Guid>>()
             .HasOne<IdentityRole<Guid>>().WithMany().HasForeignKey("RoleId").OnDelete(DeleteBehavior.Cascade).IsRequired();

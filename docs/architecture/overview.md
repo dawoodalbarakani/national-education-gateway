@@ -28,6 +28,12 @@ The backend uses EF Core with the Npgsql PostgreSQL provider. Each country deplo
 
 The web application uses Next.js App Router, React, and TypeScript. Arabic and RTL are the default document settings. Route groups organize application areas without changing public URLs; route-level loading and not-found boundaries provide consistent navigation behavior. Public configuration is validated at startup and must never contain secrets. See [the frontend guide](../../src/frontend/neg-web/README.md).
 
+## Authorization boundary
+
+Institution authorization is evaluated within the country deployment and is always scoped to an institution. Memberships are required to be active and unexpired; roles and permission grants are institution-bound. The authorization evaluator combines explicit RBAC permission grants with ABAC checks for resource ownership, department scope, and classification clearance. Missing identity, membership, trusted resource context, or permission is denied. Every evaluated decision is persisted with a reason code and correlation identifier.
+
+Institution identifiers remain opaque deployment-local references until the national/institution registry work establishes the canonical registry relationship. The subsequent institutional-membership issue extends lifecycle and administration workflows without weakening the authorization boundary.
+
 ## Explicit non-goals for NEG-001
 
 - No microservices or physical institutional nodes.

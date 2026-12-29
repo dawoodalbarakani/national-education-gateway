@@ -2,12 +2,19 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Neg.Api.Identity;
+using Neg.Api.Authorization;
 
 namespace Neg.Api.Persistence;
 
 public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
     : IdentityDbContext<NegUser, IdentityRole<Guid>, Guid>(options)
 {
+    public DbSet<InstitutionMembership> InstitutionMemberships => Set<InstitutionMembership>();
+    public DbSet<InstitutionRole> InstitutionRoles => Set<InstitutionRole>();
+    public DbSet<MembershipRole> MembershipRoles => Set<MembershipRole>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<AuthorizationDecisionAudit> AuthorizationDecisionAudits => Set<AuthorizationDecisionAudit>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -20,6 +27,83 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
             entity.Property(user => user.NormalizedEmail).IsRequired(false);
             entity.Property(user => user.CreatedAt).IsRequired();
             entity.HasIndex(user => user.NormalizedUserName).IsUnique();
+        });
+
+        builder.Entity<InstitutionMembership>(entity =>
+        {
+            entity.HasKey(membership => membership.Id);
+            entity.HasAlternateKey(membership => new { membership.Id, membership.InstitutionId });
+            entity.Property(membership => membership.Status).IsRequired();
+            entity.Property(membership => membership.ClearanceLevel).IsRequired();
+            entity.Property(membership => membership.CreatedAt).IsRequired();
+            entity.HasIndex(membership => new { membership.UserId, membership.InstitutionId });
+            entity.HasIndex(membership => new { membership.InstitutionId, membership.Status });
+            entity.HasOne<NegUser>()
+                .WithMany()
+                .HasForeignKey(membership => membership.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable("InstitutionMemberships", table =>
+                table.HasCheckConstraint(
+                    "CK_InstitutionMemberships_ClearanceLevel",
+                    "\"ClearanceLevel\" >= 0 AND \"ClearanceLevel\" <= 4"));
+        });
+
+        builder.Entity<InstitutionRole>(entity =>
+        {
+            entity.HasKey(role => role.Id);
+            entity.HasAlternateKey(role => new { role.Id, role.InstitutionId });
+            entity.Property(role => role.Key).HasMaxLength(64).IsRequired();
+            entity.Property(role => role.Name).HasMaxLength(128).IsRequired();
+            entity.Property(role => role.CreatedAt).IsRequired();
+            entity.HasIndex(role => new { role.InstitutionId, role.Key }).IsUnique();
+            entity.ToTable("InstitutionRoles");
+        });
+
+        builder.Entity<MembershipRole>(entity =>
+        {
+            entity.HasKey(assignment => new { assignment.MembershipId, assignment.RoleId });
+            entity.HasOne<InstitutionMembership>()
+                .WithMany()
+                .HasForeignKey(assignment => new { assignment.MembershipId, assignment.InstitutionId })
+                .HasPrincipalKey(membership => new { membership.Id, membership.InstitutionId })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<InstitutionRole>()
+                .WithMany()
+                .HasForeignKey(assignment => new { assignment.RoleId, assignment.InstitutionId })
+                .HasPrincipalKey(role => new { role.Id, role.InstitutionId })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(assignment => new { assignment.MembershipId, assignment.InstitutionId });
+            entity.HasIndex(assignment => new { assignment.RoleId, assignment.InstitutionId });
+            entity.HasIndex(assignment => new { assignment.InstitutionId, assignment.RoleId });
+            entity.ToTable("MembershipRoles");
+        });
+
+        builder.Entity<RolePermission>(entity =>
+        {
+            entity.HasKey(grant => new { grant.RoleId, grant.Permission });
+            entity.Property(grant => grant.Permission).HasMaxLength(160).IsRequired();
+            entity.HasOne<InstitutionRole>()
+                .WithMany()
+                .HasForeignKey(grant => new { grant.RoleId, grant.InstitutionId })
+                .HasPrincipalKey(role => new { role.Id, role.InstitutionId })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(grant => new { grant.RoleId, grant.InstitutionId });
+            entity.HasIndex(grant => new { grant.InstitutionId, grant.Permission });
+            entity.ToTable("RolePermissions");
+        });
+
+        builder.Entity<AuthorizationDecisionAudit>(entity =>
+        {
+            entity.HasKey(audit => audit.Id);
+            entity.Property(audit => audit.ResourceType).HasMaxLength(64).IsRequired();
+            entity.Property(audit => audit.Action).HasMaxLength(64).IsRequired();
+            entity.Property(audit => audit.PermissionKey).HasMaxLength(160);
+            entity.Property(audit => audit.ReasonCode).HasMaxLength(64).IsRequired();
+            entity.Property(audit => audit.CorrelationId).HasMaxLength(64);
+            entity.Property(audit => audit.EvaluatedAt).IsRequired();
+            entity.HasIndex(audit => new { audit.InstitutionId, audit.EvaluatedAt });
+            entity.HasIndex(audit => new { audit.UserId, audit.EvaluatedAt });
+            entity.ToTable("AuthorizationDecisionAudits");
         });
     }
 }
