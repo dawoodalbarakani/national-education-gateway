@@ -185,6 +185,11 @@ public sealed partial class FederationExchangeService(
         }
 
         var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var sourceIsActive = await database.EducationalInstitutions.AsNoTracking().AnyAsync(institution =>
+            institution.Id == exchange.SourceInstitutionId
+            && institution.Status == RegistryStatus.Active
+            && institution.ValidFrom <= today
+            && (institution.ValidTo == null || institution.ValidTo >= today), cancellationToken);
         var policyActive = await database.InstitutionDataSharingPolicies.AsNoTracking().AnyAsync(policy =>
             policy.Id == exchange.PolicyId
             && policy.OwnerInstitutionId == exchange.SourceInstitutionId
@@ -197,14 +202,15 @@ public sealed partial class FederationExchangeService(
             && (policy.ValidTo == null || policy.ValidTo >= today)
             && (int)policy.MaximumClassification >= exchange.Classification
             && policy.RetentionDays >= exchange.RetentionDays, cancellationToken);
-        if (!policyActive)
+        if (!sourceIsActive || !policyActive)
         {
-            AddExchangeAudit(exchange, "read-denied", "sharing_policy_revoked_or_expired", now);
+            var reasonCode = !sourceIsActive ? "source_institution_inactive" : "sharing_policy_revoked_or_expired";
+            AddExchangeAudit(exchange, "read-denied", reasonCode, now);
             AddDecisionAudit(exchange.SourceInstitutionId, exchange.DestinationInstitutionId, exchange.PolicyId,
-                "read-denied", "sharing_policy_revoked_or_expired", "The owner-approved policy is no longer active.",
+                "read-denied", reasonCode, "The source institution or owner-approved policy is no longer active.",
                 exchange.CorrelationId, now);
             await database.SaveChangesAsync(cancellationToken);
-            return Failure<FederationExchangeDto>(403, "sharing_policy_revoked_or_expired");
+            return Failure<FederationExchangeDto>(403, reasonCode);
         }
 
         AddExchangeAudit(exchange, "read", "federation_exchange_read", now);
