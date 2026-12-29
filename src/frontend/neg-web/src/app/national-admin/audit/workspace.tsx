@@ -111,7 +111,7 @@ export default function NationalAuditWorkspace() {
       return result;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "تعذر تحميل سجل التدقيق الوطني.");
-      setData(null);
+      if (!cursor) setData(null);
       return null;
     } finally {
       setLoading(false);
@@ -156,7 +156,7 @@ export default function NationalAuditWorkspace() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-background text-foreground">
+    <main dir="rtl" style={{ colorScheme: "light" }} className="min-h-screen bg-background text-foreground">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-7 px-4 py-6 sm:px-6 sm:py-9 lg:px-8">
         <header className="flex flex-col justify-between gap-5 border-b border-border pb-6 sm:flex-row sm:items-end">
           <div className="flex items-start gap-4">
@@ -200,7 +200,7 @@ export default function NationalAuditWorkspace() {
               <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="grid gap-2">
                   <Label htmlFor="audit-record-type">نوع السجل</Label>
-                  <Select id="audit-record-type" value={filters.recordType} onChange={(event) => setFilters({ ...filters, recordType: event.target.value })}>
+                  <Select id="audit-record-type" value={filters.recordType} onChange={(event) => setFilters((current) => ({ ...current, recordType: event.target.value }))}>
                     <option value="">كل السجلات</option>
                     <option value="EducationalInstitution">المؤسسات التعليمية</option>
                     <option value="MinistryAuthority">الجهات الوزارية</option>
@@ -210,15 +210,15 @@ export default function NationalAuditWorkspace() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="audit-action">الإجراء</Label>
-                  <Input id="audit-action" maxLength={64} value={filters.action} onChange={(event) => setFilters({ ...filters, action: event.target.value })} placeholder="مثال: Activated" />
+                  <Input id="audit-action" maxLength={64} value={filters.action} onChange={(event) => setFilters((current) => ({ ...current, action: event.target.value }))} placeholder="مثال: Activated" />
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="audit-from">من تاريخ</Label>
-                  <Input id="audit-from" type="datetime-local" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
+                  <Input id="audit-from" type="datetime-local" value={filters.from} onChange={(event) => setFilters((current) => ({ ...current, from: event.target.value }))} />
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="audit-to">إلى تاريخ</Label>
-                  <Input id="audit-to" type="datetime-local" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />
+                  <Input id="audit-to" type="datetime-local" value={filters.to} onChange={(event) => setFilters((current) => ({ ...current, to: event.target.value }))} />
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-4">
                   <Button type="submit" disabled={loading}>
@@ -283,9 +283,9 @@ export default function NationalAuditWorkspace() {
             <Card>
               <CardContent className="space-y-4 p-6" role="status">
                 <span className="text-sm text-muted-foreground">جارٍ تحميل سجل التدقيق...</span>
-                <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
-                <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
-                <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
+                <div className="h-4 w-1/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                <div className="h-4 w-2/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                <div className="h-4 w-1/2 animate-pulse rounded bg-muted motion-reduce:animate-none" />
               </CardContent>
             </Card>
           ) : !data || data.items.length === 0 ? (
