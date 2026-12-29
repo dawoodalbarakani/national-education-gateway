@@ -11,4 +11,5 @@ public sealed class MinistryAuthority
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public Guid Version { get; set; } = Guid.NewGuid();
+    public Guid? MergedIntoId { get; set; }
 }
