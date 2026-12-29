@@ -671,6 +671,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.HasKey("Id");
             entity.HasIndex("BatchId", "RowNumber").IsUnique();
             entity.HasIndex("BatchId", "Status");
+            entity.HasIndex("InstitutionId");
             entity.ToTable("ImportRecords", table =>
             {
                 table.HasCheckConstraint("CK_ImportRecords_AttemptCount", "\"AttemptCount\" BETWEEN 0 AND 3");
