@@ -269,11 +269,12 @@ public sealed partial class ImportService(
             batch.UpdatedAt = DateTimeOffset.UtcNow;
             batch.Version = Guid.NewGuid();
             var recordKeys = eligible.Select(record => record.RecordKey).Distinct(StringComparer.Ordinal).ToArray();
-            var existingRecords = await database.ImportedRecords
+            var existingRecordRows = await database.ImportedRecords
                 .Where(item => item.InstitutionId == institutionId
                     && item.DataDomain == batch.DataDomain
                     && recordKeys.Contains(item.RecordKey))
-                .ToDictionaryAsync(item => item.RecordKey, StringComparer.Ordinal, cancellationToken);
+                .ToListAsync(cancellationToken);
+            var existingRecords = existingRecordRows.ToDictionary(item => item.RecordKey, StringComparer.Ordinal);
             foreach (var record in eligible)
             {
                 var startedAt = DateTimeOffset.UtcNow;
