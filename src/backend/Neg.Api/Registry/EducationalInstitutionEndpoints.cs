@@ -117,11 +117,11 @@ public static partial class EducationalInstitutionEndpoints
                 Id = Guid.NewGuid(), Code = code, OfficialName = officialName, DisplayName = displayName,
                 InstitutionTypeId = request.InstitutionTypeId, MinistryAuthorityId = request.MinistryAuthorityId,
                 AdministrativeUnitId = request.AdministrativeUnitId, OwnershipType = request.OwnershipType,
-                OwnerName = ownerName, Status = RegistryStatus.Active, ValidFrom = validFrom,
+                OwnerName = ownerName, Status = RegistryStatus.Draft, ValidFrom = validFrom,
                 ValidTo = request.ValidTo, CreatedAt = now, UpdatedAt = now, Version = Guid.NewGuid()
             };
             db.EducationalInstitutions.Add(institution);
-            AddAudit(db, institution, actor.Value, "created", "educational_institution_created", null, RegistryStatus.Active,
+            AddAudit(db, institution, actor.Value, "created", "educational_institution_created", null, RegistryStatus.Draft,
                 null, http.TraceIdentifier, now);
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException) { return Results.Conflict(new { error = "institution_registry_conflict" }); }
@@ -151,8 +151,8 @@ public static partial class EducationalInstitutionEndpoints
             var institution = await db.EducationalInstitutions
                 .SingleOrDefaultAsync(item => item.Id == institutionId, ct);
             if (institution is null) return Results.NotFound();
-            if (institution.Status == RegistryStatus.Archived)
-                return Results.Conflict(new { error = "archived_institution_is_immutable" });
+            if (institution.Status != RegistryStatus.Draft)
+                return Results.Conflict(new { error = "institution_must_be_draft_for_edit" });
 
             var officialName = request.OfficialName?.Trim();
             var displayName = request.DisplayName?.Trim();

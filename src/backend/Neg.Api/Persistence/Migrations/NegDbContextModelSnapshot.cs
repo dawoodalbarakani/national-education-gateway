@@ -241,8 +241,10 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
             entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
             entity.Property<Guid>("Version").IsConcurrencyToken();
+            entity.Property<Guid?>("MergedIntoId");
             entity.HasKey("Id");
             entity.HasIndex("Code").IsUnique();
+            entity.HasIndex("MergedIntoId");
             entity.HasIndex("Status", "Code");
             entity.ToTable("MinistryAuthorities", table =>
             {
@@ -263,6 +265,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<string>("Reason").HasMaxLength(256).HasColumnType("character varying(256)");
             entity.Property<string>("ReasonCode").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
             entity.Property<string>("RecordId").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("RelatedRecordId").HasMaxLength(64).HasColumnType("character varying(64)");
             entity.Property<string>("RecordType").IsRequired().HasMaxLength(48).HasColumnType("character varying(48)");
             entity.Property<RegistryStatus?>("PreviousStatus").HasColumnType("integer");
             entity.Property<RegistryStatus?>("NewStatus").HasColumnType("integer");
@@ -337,6 +340,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<string>("DisplayName").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
             entity.Property<Guid>("InstitutionTypeId");
             entity.Property<Guid>("MinistryAuthorityId");
+            entity.Property<Guid?>("MergedIntoId");
             entity.Property<string>("OfficialName").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
             entity.Property<string>("OwnerName").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
             entity.Property<InstitutionOwnershipType>("OwnershipType").HasColumnType("integer");
@@ -347,6 +351,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<Guid>("Version").IsConcurrencyToken();
             entity.HasKey("Id");
             entity.HasIndex("Code").IsUnique();
+            entity.HasIndex("MergedIntoId");
             entity.HasIndex("InstitutionTypeId");
             entity.HasIndex("MinistryAuthorityId", "Status");
             entity.HasIndex("AdministrativeUnitId", "Status");
@@ -356,6 +361,16 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
                     "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\"");
             });
         });
+
+        modelBuilder.Entity<MinistryAuthority>()
+            .HasOne<MinistryAuthority>().WithMany()
+            .HasForeignKey("MergedIntoId")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<EducationalInstitution>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("MergedIntoId")
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<EducationalInstitution>()
             .HasOne<EducationalInstitutionType>().WithMany()

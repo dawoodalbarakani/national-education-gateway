@@ -119,7 +119,7 @@ public static partial class CountryRegistryEndpoints
                 Id = Guid.NewGuid(),
                 Code = code,
                 Name = name,
-                Status = RegistryStatus.Active,
+                Status = RegistryStatus.Draft,
                 ValidFrom = validFrom,
                 ValidTo = request.ValidTo,
                 CreatedAt = now,
@@ -134,7 +134,7 @@ public static partial class CountryRegistryEndpoints
                 RecordId = ministry.Id.ToString("D"),
                 Action = "created",
                 ActorUserId = actorId.Value,
-                NewStatus = RegistryStatus.Active,
+                NewStatus = RegistryStatus.Draft,
                 ReasonCode = "ministry_authority_created",
                 CorrelationId = Limit(httpContext.TraceIdentifier, 64),
                 OccurredAt = now
