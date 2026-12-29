@@ -95,6 +95,9 @@ export default function MinistryAuthorityWorkspace() {
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const availableActions = selected ? (() => {
     const current = statusName(selected.status);
+    if (current === "Draft") return [{ value: "submit", label: "إرسال للاعتماد" }];
+    if (current === "PendingApproval") return [{ value: "approve", label: "اعتماد الجهة" }];
+    if (current === "Approved") return [{ value: "activate", label: "تفعيل الجهة" }];
     if (current === "Active") return [{ value: "suspend", label: "إيقاف الجهة" }, { value: "archive", label: "أرشفة الجهة" }];
     if (current === "Suspended") return [{ value: "activate", label: "إعادة التفعيل" }, { value: "archive", label: "أرشفة الجهة" }];
     return [];
@@ -129,10 +132,14 @@ export default function MinistryAuthorityWorkspace() {
     if (!selected || !action || reason.trim().length < 3) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const updated = await request<Ministry>(
-        `/api/v1/registry/ministries/${selected.id}/${action}`,
-        { method: "POST", body: JSON.stringify({ reason: reason.trim() }) },
-      );
+      const lifecycleAction = ["submit", "approve", "activate", "suspend"].includes(action);
+      const url = lifecycleAction
+        ? `/api/v1/registry/lifecycle/ministries/${selected.id}`
+        : `/api/v1/registry/ministries/${selected.id}/${action}`;
+      const updated = await request<Ministry>(url, {
+        method: "POST",
+        body: JSON.stringify(lifecycleAction ? { action, reason: reason.trim() } : { reason: reason.trim() }),
+      });
       setSelectedId(updated.id);
       setAction(""); setReason("");
       setNotice("تم تحديث حالة الجهة وتسجيل الإجراء وسببه في سجل التدقيق.");
