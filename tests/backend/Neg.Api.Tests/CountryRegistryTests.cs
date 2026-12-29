@@ -46,6 +46,22 @@ public sealed class CountryRegistryTests : IClassFixture<NegApiFactory>
         var challenge = await client.PostAsJsonAsync("/api/v1/auth/login/2fa", new { code });
         Assert.Equal(HttpStatusCode.NoContent, challenge.StatusCode);
 
+        var invalidCountry = await client.PutAsJsonAsync("/api/v1/registry/country", new
+        {
+            countryCode = "YEM",
+            countryName = "Yemen",
+            timeZoneId = "Asia/Aden"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCountry.StatusCode);
+
+        var invalidTimeZone = await client.PutAsJsonAsync("/api/v1/registry/country", new
+        {
+            countryCode = "YE",
+            countryName = "Yemen",
+            timeZoneId = "Not/A-Real-Time-Zone"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidTimeZone.StatusCode);
+
         var profile = await client.PutAsJsonAsync("/api/v1/registry/country", new
         {
             countryCode = "YE",
@@ -53,6 +69,12 @@ public sealed class CountryRegistryTests : IClassFixture<NegApiFactory>
             timeZoneId = "Asia/Aden"
         });
         Assert.Equal(HttpStatusCode.Created, profile.StatusCode);
+
+        var readProfile = await client.GetAsync("/api/v1/registry/country");
+        Assert.Equal(HttpStatusCode.OK, readProfile.StatusCode);
+        using var readProfilePayload = System.Text.Json.JsonDocument.Parse(await readProfile.Content.ReadAsStringAsync());
+        Assert.Equal("YE", readProfilePayload.RootElement.GetProperty("countryCode").GetString());
+        Assert.Equal("Asia/Aden", readProfilePayload.RootElement.GetProperty("timeZoneId").GetString());
 
         var duplicateProfile = await client.PutAsJsonAsync("/api/v1/registry/country", new
         {
