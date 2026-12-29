@@ -49,7 +49,7 @@ public sealed partial class InstitutionDataSharingService(
         {
             if (request.OwnerInstitutionId is not null && request.OwnerInstitutionId != institutionId)
                 return Failure<DataSharingRequestDto>(StatusCodes.Status400BadRequest, "aggregation_owner_must_be_requester");
-            if (!IsValidAggregation(request.DataDomain, request.Purpose, request.Classification, request.AggregationGroupSize))
+            if (!IsValidAggregation(request.DataDomain, request.Purpose, request.Classification))
                 return Failure<DataSharingRequestDto>(StatusCodes.Status400BadRequest, "national_aggregation_constraints_not_met");
         }
         else
