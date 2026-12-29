@@ -395,7 +395,7 @@ components:
           uniqueItems: true
           items:
             type: string
-            enum: [exchange:submit, exchange:read, contracts:read]
+            enum: ['exchange:submit', 'exchange:read', 'contracts:read']
     PartnerSecret:
       type: object
       required: [partner, clientSecret]
