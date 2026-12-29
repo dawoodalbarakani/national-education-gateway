@@ -37,7 +37,9 @@ public static class OrganizationLifecycleEndpoints
         var transition = await ResolveTransitionAsync(
             db, entity.Status, action, request.TargetId, entity.Id,
             target => db.MinistryAuthorities.AsNoTracking().AnyAsync(item =>
-                item.Id == target && item.Status == RegistryStatus.Active, ct));
+                item.Id == target && item.Status == RegistryStatus.Active
+                && item.ValidFrom <= DateOnly.FromDateTime(DateTime.UtcNow)
+                && (item.ValidTo == null || item.ValidTo >= DateOnly.FromDateTime(DateTime.UtcNow)), ct));
         if (!transition.Succeeded) return Results.Conflict(new { error = transition.Error });
 
         var now = DateTimeOffset.UtcNow;
@@ -73,7 +75,9 @@ public static class OrganizationLifecycleEndpoints
         var transition = await ResolveTransitionAsync(
             db, entity.Status, action, request.TargetId, entity.Id,
             target => db.EducationalInstitutions.AsNoTracking().AnyAsync(item =>
-                item.Id == target && item.Status == RegistryStatus.Active, ct));
+                item.Id == target && item.Status == RegistryStatus.Active
+                && item.ValidFrom <= DateOnly.FromDateTime(DateTime.UtcNow)
+                && (item.ValidTo == null || item.ValidTo >= DateOnly.FromDateTime(DateTime.UtcNow)), ct));
         if (!transition.Succeeded) return Results.Conflict(new { error = transition.Error });
 
         var now = DateTimeOffset.UtcNow;
