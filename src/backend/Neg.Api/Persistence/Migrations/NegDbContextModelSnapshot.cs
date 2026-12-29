@@ -121,7 +121,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.HasKey("Id");
             entity.HasAlternateKey("Id", "InstitutionId");
             entity.HasIndex("InstitutionId", "Status");
-            entity.HasIndex("UserId", "InstitutionId").IsUnique();
+            entity.HasIndex("UserId", "InstitutionId");
             entity.ToTable("InstitutionMemberships", table =>
             {
                 table.HasCheckConstraint("CK_InstitutionMemberships_ClearanceLevel",
