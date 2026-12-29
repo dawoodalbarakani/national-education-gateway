@@ -158,6 +158,10 @@ public sealed class ConnectorLifecycleTests : IClassFixture<NegApiFactory>
 
         var list = await service.ListAsync(actor, seed.InstitutionId, "neg019-list");
         Assert.Contains(list.Data!, item => item.Id == connectorId && item.Status == ConnectorStatus.Retired);
+        var audit = await service.ListAuditAsync(actor, seed.InstitutionId, connectorId, "neg019-audit");
+        Assert.True(audit.Data!.Count >= 10);
+        Assert.Contains(audit.Data, item => item.Action == "auto-disabled");
+        Assert.Contains(audit.Data, item => item.Action == "retired");
 
         var catalog = service.GetContractCatalog();
         Assert.Equal("1.0", catalog.CurrentContractVersion);
