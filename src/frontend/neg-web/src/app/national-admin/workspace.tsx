@@ -245,6 +245,7 @@ export default function NationalAdminWorkspace() {
           <a className={styles.navLink} href="/national-admin/ministries"><span className={styles.navNumber}>04</span>الجهات الوزارية</a>
           <a className={styles.navLink} href="/national-admin/country"><span className={styles.navNumber}>05</span>ملف الدولة</a>
           <a className={styles.navLink} href="/national-admin/audit"><span className={styles.navNumber}>06</span>سجل التدقيق الوطني</a>
+          <a className={styles.navLink} href="/national-admin/integrity"><span className={styles.navNumber}>07</span>سلامة السجل الوطني</a>
         </nav>
         <div className={styles.sidebarFooter}><span className={styles.environmentDot} aria-hidden="true" />بيئة وطنية مستقلة</div>
       </aside>
