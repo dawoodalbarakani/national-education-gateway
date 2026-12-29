@@ -71,6 +71,8 @@ const actionLabels: Record<string, string> = {
 
 export default function NationalAuditWorkspace() {
   const [filters, setFilters] = useState<Filters>(emptyFilters);
+  const [appliedFilters, setAppliedFilters] = useState<Filters>(emptyFilters);
+  const filtersDirty = filters.recordType !== appliedFilters.recordType || filters.action !== appliedFilters.action || filters.from !== appliedFilters.from || filters.to !== appliedFilters.to;
   const [data, setData] = useState<AuditResponse | null>(null);
   const [pageStack, setPageStack] = useState<AuditResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,12 +127,14 @@ export default function NationalAuditWorkspace() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setAppliedFilters(filters);
     setPageStack([]);
     void load(filters);
   }
 
   function clearFilters() {
     setFilters(emptyFilters);
+    setAppliedFilters(emptyFilters);
     setPageStack([]);
     void load(emptyFilters);
   }
@@ -138,7 +142,7 @@ export default function NationalAuditWorkspace() {
   async function loadOlderPage() {
     if (!data?.nextCursor || loading) return;
     const currentPage = data;
-    const nextPage = await load(filters, currentPage.nextCursor);
+    const nextPage = await load(appliedFilters, currentPage.nextCursor);
     if (nextPage) setPageStack((pages) => [...pages, currentPage]);
   }
 
@@ -179,7 +183,7 @@ export default function NationalAuditWorkspace() {
               <ShieldCheck aria-hidden="true" className="size-3.5" />
               وصول إداري محمي
             </Badge>
-            <Button variant="outline" onClick={() => { setPageStack([]); void load(filters); }} disabled={loading}>
+            <Button variant="outline" onClick={() => { setPageStack([]); void load(appliedFilters); }} disabled={loading}>
               <RefreshCw aria-hidden="true" className={loading ? "size-4 animate-spin" : "size-4"} />
               تحديث
             </Button>
@@ -339,11 +343,11 @@ export default function NationalAuditWorkspace() {
                 {" "}الحد الأقصى للعرض في الطلب الواحد {data.limit.toLocaleString("ar")}.
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" onClick={loadNewerPage} disabled={loading || pageStack.length === 0}>
+                <Button variant="outline" size="sm" onClick={loadNewerPage} disabled={loading || filtersDirty || pageStack.length === 0}>
                   <ArrowRight aria-hidden="true" className="size-4" />
                   الأحدث
                 </Button>
-                <Button size="sm" onClick={() => void loadOlderPage()} disabled={loading || !data.hasMore || !data.nextCursor}>
+                <Button size="sm" onClick={() => void loadOlderPage()} disabled={loading || filtersDirty || !data.hasMore || !data.nextCursor}>
                   عرض الأحداث الأقدم
                   <ArrowLeft aria-hidden="true" className="size-4" />
                   <ArrowDown aria-hidden="true" className="size-3" />
