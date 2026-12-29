@@ -21,6 +21,7 @@ public sealed class EducationalInstitutionRegistryTests : IClassFixture<NegApiFa
     [Fact]
     public async Task Institution_registry_supports_governed_create_update_and_retirement()
     {
+        await EnsureDatabaseAsync();
         var username = await CreateCountryAdministratorAsync();
         var references = await CreateReferenceDataAsync();
         using var client = await CreateAuthenticatedClientAsync(username);
@@ -112,6 +113,7 @@ public sealed class EducationalInstitutionRegistryTests : IClassFixture<NegApiFa
     [Fact]
     public async Task Institution_registry_rejects_inactive_authorities_and_non_admin_users()
     {
+        await EnsureDatabaseAsync();
         var username = await CreateCountryAdministratorAsync();
         var references = await CreateReferenceDataAsync();
         using var client = await CreateAuthenticatedClientAsync(username);
@@ -162,6 +164,13 @@ public sealed class EducationalInstitutionRegistryTests : IClassFixture<NegApiFa
         Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
         var forbidden = await ordinaryClient.GetAsync("/api/v1/registry/institutions");
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+    }
+
+    private async Task EnsureDatabaseAsync()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
+        await database.Database.MigrateAsync();
     }
 
     private async Task<string> CreateCountryAdministratorAsync()
