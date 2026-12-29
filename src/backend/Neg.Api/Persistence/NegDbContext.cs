@@ -10,6 +10,7 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
     : IdentityDbContext<NegUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<InstitutionMembership> InstitutionMemberships => Set<InstitutionMembership>();
+    public DbSet<InstitutionMembershipLifecycleEvent> InstitutionMembershipLifecycleEvents => Set<InstitutionMembershipLifecycleEvent>();
     public DbSet<InstitutionRole> InstitutionRoles => Set<InstitutionRole>();
     public DbSet<MembershipRole> MembershipRoles => Set<MembershipRole>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
@@ -35,7 +36,11 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
             entity.HasAlternateKey(membership => new { membership.Id, membership.InstitutionId });
             entity.Property(membership => membership.Status).IsRequired();
             entity.Property(membership => membership.ClearanceLevel).IsRequired();
+            entity.Property(membership => membership.ValidFrom).IsRequired();
             entity.Property(membership => membership.CreatedAt).IsRequired();
+            entity.Property(membership => membership.UpdatedAt).IsRequired();
+            entity.Property(membership => membership.RevokedAt);
+            entity.Property(membership => membership.RevokedByUserId);
             entity.HasIndex(membership => new { membership.UserId, membership.InstitutionId });
             entity.HasIndex(membership => new { membership.InstitutionId, membership.Status });
             entity.HasOne<NegUser>()
@@ -46,6 +51,24 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
                 table.HasCheckConstraint(
                     "CK_InstitutionMemberships_ClearanceLevel",
                     "\"ClearanceLevel\" >= 0 AND \"ClearanceLevel\" <= 4"));
+        });
+
+        builder.Entity<InstitutionMembershipLifecycleEvent>(entity =>
+        {
+            entity.HasKey(entry => entry.Id);
+            entity.Property(entry => entry.EventType).HasMaxLength(32).IsRequired();
+            entity.Property(entry => entry.ReasonCode).HasMaxLength(64).IsRequired();
+            entity.Property(entry => entry.Reason).HasMaxLength(256);
+            entity.Property(entry => entry.CorrelationId).HasMaxLength(64);
+            entity.Property(entry => entry.OccurredAt).IsRequired();
+            entity.HasOne<InstitutionMembership>()
+                .WithMany()
+                .HasForeignKey(entry => new { entry.MembershipId, entry.InstitutionId })
+                .HasPrincipalKey(membership => new { membership.Id, membership.InstitutionId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(entry => new { entry.InstitutionId, entry.MembershipId, entry.OccurredAt });
+            entity.HasIndex(entry => new { entry.ActorUserId, entry.OccurredAt });
+            entity.ToTable("InstitutionMembershipLifecycleEvents");
         });
 
         builder.Entity<InstitutionRole>(entity =>
