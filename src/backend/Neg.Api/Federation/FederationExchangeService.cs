@@ -175,7 +175,14 @@ public sealed partial class FederationExchangeService(
 
         var now = DateTimeOffset.UtcNow;
         if (exchange.ReceivedAt.AddDays(exchange.RetentionDays) <= now)
+        {
+            AddExchangeAudit(exchange, "read-denied", "federation_payload_retention_expired", now);
+            AddDecisionAudit(exchange.SourceInstitutionId, exchange.DestinationInstitutionId, exchange.PolicyId,
+                "read-denied", "federation_payload_retention_expired", "Approved retention period has elapsed.",
+                exchange.CorrelationId, now);
+            await database.SaveChangesAsync(cancellationToken);
             return Failure<FederationExchangeDto>(410, "federation_payload_retention_expired");
+        }
 
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var policyActive = await database.InstitutionDataSharingPolicies.AsNoTracking().AnyAsync(policy =>
@@ -191,8 +198,20 @@ public sealed partial class FederationExchangeService(
             && (int)policy.MaximumClassification >= exchange.Classification
             && policy.RetentionDays >= exchange.RetentionDays, cancellationToken);
         if (!policyActive)
+        {
+            AddExchangeAudit(exchange, "read-denied", "sharing_policy_revoked_or_expired", now);
+            AddDecisionAudit(exchange.SourceInstitutionId, exchange.DestinationInstitutionId, exchange.PolicyId,
+                "read-denied", "sharing_policy_revoked_or_expired", "The owner-approved policy is no longer active.",
+                exchange.CorrelationId, now);
+            await database.SaveChangesAsync(cancellationToken);
             return Failure<FederationExchangeDto>(403, "sharing_policy_revoked_or_expired");
+        }
 
+        AddExchangeAudit(exchange, "read", "federation_exchange_read", now);
+        AddDecisionAudit(exchange.SourceInstitutionId, exchange.DestinationInstitutionId, exchange.PolicyId,
+            "exchange-read", "federation_exchange_read", "Destination partner retrieved the exchange payload.",
+            exchange.CorrelationId, now);
+        await database.SaveChangesAsync(cancellationToken);
         using var payload = JsonDocument.Parse(exchange.PayloadJson);
         return Success(new FederationExchangeDto(
             exchange.Id, exchange.Status.ToString(), exchange.ContractVersion,
@@ -281,6 +300,26 @@ public sealed partial class FederationExchangeService(
             return false;
         value = element.GetString() ?? string.Empty;
         return value.Length >= minLength && value.Length <= maxLength;
+    }
+
+    private void AddExchangeAudit(
+        FederationExchangeRecord exchange,
+        string action,
+        string reasonCode,
+        DateTimeOffset occurredAt)
+    {
+        database.FederationExchangeAuditEvents.Add(new FederationExchangeAuditEvent
+        {
+            Id = Guid.NewGuid(),
+            ExchangeId = exchange.Id,
+            PartnerId = federationContext.PartnerId!.Value,
+            SourceInstitutionId = exchange.SourceInstitutionId,
+            DestinationInstitutionId = exchange.DestinationInstitutionId,
+            Action = action,
+            ReasonCode = reasonCode,
+            CorrelationId = exchange.CorrelationId,
+            OccurredAt = occurredAt
+        });
     }
 
     private void AddDecisionAudit(
