@@ -44,3 +44,14 @@ Request:
 This is a one-time initialization endpoint, not a profile replacement API. The workspace intentionally presents an existing profile as read-only. A later country-profile amendment workflow must define explicit approval, audit, and deployment-impact controls before allowing changes.
 
 The profile belongs to one national deployment. Country deployments remain operationally independent; this endpoint does not combine country registries or access institution-owned operational data. No secrets, credentials, or tenant data are stored in this profile.
+
+
+## Read country profile audit history
+
+`GET /api/v1/admin/country/audit?limit=50`
+
+Returns the newest audit events for the singleton country deployment profile. The optional `limit` defaults to 50 and must be between 1 and 100. The endpoint is restricted to `PlatformAdministrator` and `CountryAdministrator` and requires the administrative MFA session enforced by the API middleware.
+
+The response contains event metadata only: action, actor identifier, status transition fields, reason code/reason, correlation identifier, and occurrence timestamp. It does not return institution tenant records, learner/staff data, credentials, or profile secrets. A missing profile returns `404`; an invalid limit returns `400`; unauthenticated callers receive `401` and unauthorized roles receive `403`.
+
+The national workspace at `/national-admin/country` displays the latest 50 events. Audit history is read-only and server-written; clients cannot create or alter audit events.
