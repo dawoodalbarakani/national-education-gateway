@@ -255,7 +255,9 @@ public sealed partial class FederationExchangeService(
     {
         var allowed = names.ToHashSet(StringComparer.Ordinal);
         var properties = payload.EnumerateObject().ToArray();
-        return properties.Length == allowed.Count && properties.All(property => allowed.Contains(property.Name));
+        return properties.Length == allowed.Count
+            && properties.Select(property => property.Name).Distinct(StringComparer.Ordinal).Count() == allowed.Count
+            && properties.All(property => allowed.Contains(property.Name));
     }
 
     private static bool ReadString(JsonElement payload, string name, int minLength, int maxLength, out string value)
