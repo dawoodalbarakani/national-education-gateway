@@ -1,0 +1,56 @@
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+using Neg.Api.Persistence;
+
+namespace Neg.Api.Authorization;
+
+public sealed class InstitutionTenantContextMiddleware(RequestDelegate next)
+{
+    public async Task InvokeAsync(
+        HttpContext context,
+        InstitutionTenantContext tenantContext,
+        NegDbContext database,
+        CancellationToken cancellationToken)
+    {
+        var routeValue = context.GetRouteValue("institutionId")?.ToString();
+        if (string.IsNullOrWhiteSpace(routeValue))
+        {
+            await next(context);
+            return;
+        }
+
+        if (!Guid.TryParse(routeValue, out var institutionId) || institutionId == Guid.Empty)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        var userValue = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (context.User.Identity?.IsAuthenticated != true || !Guid.TryParse(userValue, out var userId))
+        {
+            await next(context);
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var hasActiveMembership = await database.InstitutionMemberships
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(membership =>
+                membership.UserId == userId
+                && membership.InstitutionId == institutionId
+                && membership.Status == InstitutionMembershipStatus.Active
+                && membership.ValidFrom <= now
+                && (membership.ExpiresAt == null || membership.ExpiresAt > now),
+                cancellationToken);
+
+        if (!hasActiveMembership)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        tenantContext.Bind(institutionId, userId);
+        await next(context);
+    }
+}
