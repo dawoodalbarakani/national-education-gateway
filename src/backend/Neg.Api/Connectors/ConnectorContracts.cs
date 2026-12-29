@@ -50,6 +50,15 @@ public sealed record ConnectorHealthDto(
     string? Details,
     DateTimeOffset CheckedAt);
 
+public sealed record ConnectorAuditDto(
+    Guid Id,
+    Guid ConnectorId,
+    Guid ActorUserId,
+    string Action,
+    string ReasonCode,
+    string? Reason,
+    DateTimeOffset OccurredAt);
+
 public sealed record ConnectorOperationResult<T>(int StatusCode, T? Data = default, string? ErrorCode = null);
 
 public sealed record ConnectorContractCatalog(
