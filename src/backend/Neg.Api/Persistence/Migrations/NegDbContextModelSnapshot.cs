@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Neg.Api.Identity;
 using Neg.Api.Authorization;
+using Neg.Api.Registry;
 using Neg.Api.Persistence;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -207,6 +208,66 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.HasIndex("InstitutionId", "EvaluatedAt");
             entity.HasIndex("UserId", "EvaluatedAt");
             entity.ToTable("AuthorizationDecisionAudits");
+        });
+
+        modelBuilder.Entity<CountryDeploymentProfile>(entity =>
+        {
+            entity.Property<int>("Id").ValueGeneratedNever();
+            entity.Property<string>("CountryCode").IsRequired().HasMaxLength(2).HasColumnType("character varying(2)");
+            entity.Property<string>("CountryName").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+            entity.Property<string>("TimeZoneId").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<RegistryStatus>("Status").HasColumnType("integer");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("Version").IsConcurrencyToken();
+            entity.HasKey("Id");
+            entity.HasIndex("CountryCode").IsUnique();
+            entity.ToTable("CountryDeploymentProfiles", table =>
+            {
+                table.HasCheckConstraint("CK_CountryDeploymentProfiles_Singleton", "\"Id\" = 1");
+                table.HasCheckConstraint("CK_CountryDeploymentProfiles_CountryCode",
+                    "char_length(\"CountryCode\") = 2 AND \"CountryCode\" = upper(\"CountryCode\")");
+            });
+        });
+
+        modelBuilder.Entity<MinistryAuthority>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<string>("Code").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property<string>("Name").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+            entity.Property<RegistryStatus>("Status").HasColumnType("integer");
+            entity.Property<DateOnly>("ValidFrom").HasColumnType("date");
+            entity.Property<DateOnly?>("ValidTo").HasColumnType("date");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("Version").IsConcurrencyToken();
+            entity.HasKey("Id");
+            entity.HasIndex("Code").IsUnique();
+            entity.HasIndex("Status", "Code");
+            entity.ToTable("MinistryAuthorities", table =>
+            {
+                table.HasCheckConstraint("CK_MinistryAuthorities_Validity",
+                    "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\"");
+            });
+        });
+
+        modelBuilder.Entity<RegistryAuditEvent>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<Guid>("ActorUserId");
+            entity.Property<string>("Action").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property<string>("CorrelationId").HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<DateTimeOffset>("OccurredAt").HasColumnType("timestamp with time zone");
+            entity.Property<string>("Reason").HasMaxLength(256).HasColumnType("character varying(256)");
+            entity.Property<string>("ReasonCode").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("RecordId").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("RecordType").IsRequired().HasMaxLength(48).HasColumnType("character varying(48)");
+            entity.Property<RegistryStatus?>("PreviousStatus").HasColumnType("integer");
+            entity.Property<RegistryStatus?>("NewStatus").HasColumnType("integer");
+            entity.HasKey("Id");
+            entity.HasIndex("ActorUserId", "OccurredAt");
+            entity.HasIndex("RecordType", "RecordId", "OccurredAt");
+            entity.ToTable("RegistryAuditEvents");
         });
 
         modelBuilder.Entity<InstitutionMembership>()
