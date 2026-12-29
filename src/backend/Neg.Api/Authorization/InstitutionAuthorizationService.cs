@@ -41,29 +41,37 @@ public sealed partial class InstitutionAuthorizationService(
                 userId, resource, resourceType, action, null, false, "invalid_authorization_context", now, cancellationToken);
         }
 
-        var membership = await database.InstitutionMemberships
+        var memberships = await database.InstitutionMemberships
             .AsNoTracking()
-            .SingleOrDefaultAsync(
-                candidate => candidate.UserId == userId
-                    && candidate.InstitutionId == resource.InstitutionId
-                    && candidate.Status == InstitutionMembershipStatus.Active
-                    && (candidate.ExpiresAt == null || candidate.ExpiresAt > now),
-                cancellationToken);
+            .Where(candidate => candidate.UserId == userId
+                && candidate.InstitutionId == resource.InstitutionId
+                && candidate.Status == InstitutionMembershipStatus.Active
+                && (candidate.ExpiresAt == null || candidate.ExpiresAt > now))
+            .ToListAsync(cancellationToken);
 
-        if (membership is null)
+        if (memberships.Count == 0)
         {
             return await RecordDecisionAsync(
                 userId, resource, resourceType, action, null, false, "no_active_institution_membership", now, cancellationToken);
         }
 
-        if (membership.DepartmentId is not null
-            && membership.DepartmentId != resource.DepartmentId)
+        var departmentEligibleMemberships = memberships
+            .Where(membership => membership.DepartmentId is null
+                || membership.DepartmentId == resource.DepartmentId)
+            .ToList();
+
+        if (departmentEligibleMemberships.Count == 0)
         {
             return await RecordDecisionAsync(
                 userId, resource, resourceType, action, null, false, "department_scope_mismatch", now, cancellationToken);
         }
 
-        if (resource.ClassificationLevel > membership.ClearanceLevel)
+        var eligibleMembershipIds = departmentEligibleMemberships
+            .Where(membership => resource.ClassificationLevel <= membership.ClearanceLevel)
+            .Select(membership => membership.Id)
+            .ToArray();
+
+        if (eligibleMembershipIds.Length == 0)
         {
             return await RecordDecisionAsync(
                 userId, resource, resourceType, action, null, false, "insufficient_clearance", now, cancellationToken);
