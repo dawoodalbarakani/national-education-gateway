@@ -29,8 +29,8 @@ Every successful lifecycle transition writes an append-only RegistryAuditEvent i
 
 ## API
 
-- POST /api/v1/registry/ministries/{organizationId}/lifecycle
-- POST /api/v1/registry/institutions/{organizationId}/lifecycle
+- POST /api/v1/registry/lifecycle/ministries/{organizationId}
+- POST /api/v1/registry/lifecycle/institutions/{organizationId}
 
 Request fields: action, reason, and optional targetId (required only for merge). Supported actions: submit, approve, activate, suspend, merge, close.
 
