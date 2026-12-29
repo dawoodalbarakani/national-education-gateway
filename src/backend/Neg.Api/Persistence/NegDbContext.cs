@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Neg.Api.Identity;
 using Neg.Api.Authorization;
+using Neg.Api.Registry;
 
 namespace Neg.Api.Persistence;
 
@@ -15,6 +16,9 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
     public DbSet<MembershipRole> MembershipRoles => Set<MembershipRole>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<AuthorizationDecisionAudit> AuthorizationDecisionAudits => Set<AuthorizationDecisionAudit>();
+    public DbSet<CountryDeploymentProfile> CountryDeploymentProfiles => Set<CountryDeploymentProfile>();
+    public DbSet<MinistryAuthority> MinistryAuthorities => Set<MinistryAuthority>();
+    public DbSet<RegistryAuditEvent> RegistryAuditEvents => Set<RegistryAuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -128,6 +132,58 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
             entity.HasIndex(audit => new { audit.InstitutionId, audit.EvaluatedAt });
             entity.HasIndex(audit => new { audit.UserId, audit.EvaluatedAt });
             entity.ToTable("AuthorizationDecisionAudits");
+        });
+
+        builder.Entity<CountryDeploymentProfile>(entity =>
+        {
+            entity.HasKey(profile => profile.Id);
+            entity.Property(profile => profile.Id).ValueGeneratedNever();
+            entity.Property(profile => profile.CountryCode).HasMaxLength(2).IsRequired();
+            entity.Property(profile => profile.CountryName).HasMaxLength(160).IsRequired();
+            entity.Property(profile => profile.TimeZoneId).HasMaxLength(64).IsRequired();
+            entity.Property(profile => profile.Status).IsRequired();
+            entity.Property(profile => profile.CreatedAt).IsRequired();
+            entity.Property(profile => profile.UpdatedAt).IsRequired();
+            entity.Property(profile => profile.Version).IsConcurrencyToken();
+            entity.HasIndex(profile => profile.CountryCode).IsUnique();
+            entity.ToTable("CountryDeploymentProfiles", table =>
+            {
+                table.HasCheckConstraint("CK_CountryDeploymentProfiles_Singleton", "\"Id\" = 1");
+                table.HasCheckConstraint("CK_CountryDeploymentProfiles_CountryCode",
+                    "char_length(\"CountryCode\") = 2 AND \"CountryCode\" = upper(\"CountryCode\")");
+            });
+        });
+
+        builder.Entity<MinistryAuthority>(entity =>
+        {
+            entity.HasKey(ministry => ministry.Id);
+            entity.Property(ministry => ministry.Code).HasMaxLength(32).IsRequired();
+            entity.Property(ministry => ministry.Name).HasMaxLength(160).IsRequired();
+            entity.Property(ministry => ministry.Status).IsRequired();
+            entity.Property(ministry => ministry.ValidFrom).IsRequired();
+            entity.Property(ministry => ministry.CreatedAt).IsRequired();
+            entity.Property(ministry => ministry.UpdatedAt).IsRequired();
+            entity.Property(ministry => ministry.Version).IsConcurrencyToken();
+            entity.HasIndex(ministry => ministry.Code).IsUnique();
+            entity.HasIndex(ministry => new { ministry.Status, ministry.Code });
+            entity.ToTable("MinistryAuthorities", table =>
+                table.HasCheckConstraint("CK_MinistryAuthorities_Validity",
+                    "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\""));
+        });
+
+        builder.Entity<RegistryAuditEvent>(entity =>
+        {
+            entity.HasKey(entry => entry.Id);
+            entity.Property(entry => entry.RecordType).HasMaxLength(48).IsRequired();
+            entity.Property(entry => entry.RecordId).HasMaxLength(64).IsRequired();
+            entity.Property(entry => entry.Action).HasMaxLength(32).IsRequired();
+            entity.Property(entry => entry.ReasonCode).HasMaxLength(64).IsRequired();
+            entity.Property(entry => entry.Reason).HasMaxLength(256);
+            entity.Property(entry => entry.CorrelationId).HasMaxLength(64);
+            entity.Property(entry => entry.OccurredAt).IsRequired();
+            entity.HasIndex(entry => new { entry.RecordType, entry.RecordId, entry.OccurredAt });
+            entity.HasIndex(entry => new { entry.ActorUserId, entry.OccurredAt });
+            entity.ToTable("RegistryAuditEvents");
         });
     }
 }

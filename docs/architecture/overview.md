@@ -32,7 +32,7 @@ The web application uses Next.js App Router, React, and TypeScript. Arabic and R
 
 Institution authorization is evaluated within the country deployment and is always scoped to an institution. Memberships are required to be active and unexpired; roles and permission grants are institution-bound. The authorization evaluator combines explicit RBAC permission grants with ABAC checks for resource ownership, department scope, and classification clearance. Missing identity, membership, trusted resource context, or permission is denied. Every evaluated decision is persisted with a reason code and correlation identifier.
 
-Institution identifiers remain opaque deployment-local references until the national/institution registry work establishes the canonical registry relationship. The subsequent institutional-membership issue extends lifecycle and administration workflows without weakening the authorization boundary.
+Each country deployment has one immutable country identity profile (ISO alpha-2 code, official name, and IANA time-zone identifier) stored locally in that deployment's database. Ministry authorities are separately identified by stable UUIDs and unique normalized codes, with effective dates and explicit active, suspended, and archived lifecycle states. Registry writes are restricted to country/platform administrators and produce append-only audit events with actor, reason, correlation identifier, and timestamp. No cross-country registry database or shared country tenant is introduced.
 
 ## Explicit non-goals for NEG-001
 
