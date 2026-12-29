@@ -565,6 +565,7 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                 BatchId = batchId,
                 RecordId = recordId,
                 InstitutionId = tenantId,
+                ActorUserId = userId,
                 AttemptNumber = 1,
                 Outcome = ImportAttemptOutcome.Imported,
                 CorrelationId = "rls-test",
