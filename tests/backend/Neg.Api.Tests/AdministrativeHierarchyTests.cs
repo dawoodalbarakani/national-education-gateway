@@ -92,8 +92,8 @@ public sealed class AdministrativeHierarchyTests : IClassFixture<NegApiFactory>
         var tree = await client.GetAsync("/api/v1/registry/administrative/tree");
         Assert.Equal(HttpStatusCode.OK, tree.StatusCode);
         using var treeJson = System.Text.Json.JsonDocument.Parse(await tree.Content.ReadAsStringAsync());
-        Assert.True(treeJson.RootElement.GetProperty("units").EnumerateArray()
-            .Any(item => item.GetProperty("id").GetGuid() == district));
+        Assert.Contains(treeJson.RootElement.GetProperty("units").EnumerateArray(),
+            item => item.GetProperty("id").GetGuid() == district);
 
         var audit = await client.GetAsync("/api/v1/registry/audit?recordType=AdministrativeUnit");
         Assert.Equal(HttpStatusCode.OK, audit.StatusCode);
