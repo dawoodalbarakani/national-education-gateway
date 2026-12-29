@@ -41,7 +41,7 @@ public sealed class EducationalInstitutionRegistryTests : IClassFixture<NegApiFa
                 institutionTypeId = typeId,
                 ministryAuthorityId = references.MinistryId,
                 administrativeUnitId = references.AdministrativeUnitId,
-                ownershipType = OwnershipType.Public,
+                ownershipType = InstitutionOwnershipType.Public,
                 ownerName = "Ministry of Education",
                 validFrom = DateOnly.FromDateTime(DateTime.UtcNow)
             });
@@ -58,7 +58,7 @@ public sealed class EducationalInstitutionRegistryTests : IClassFixture<NegApiFa
                 institutionTypeId = typeId,
                 ministryAuthorityId = references.MinistryId,
                 administrativeUnitId = references.AdministrativeUnitId,
-                ownershipType = OwnershipType.Public,
+                ownershipType = InstitutionOwnershipType.Public,
                 ownerName = "Ministry of Education"
             });
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
@@ -71,7 +71,7 @@ public sealed class EducationalInstitutionRegistryTests : IClassFixture<NegApiFa
                 institutionTypeId = typeId,
                 ministryAuthorityId = references.MinistryId,
                 administrativeUnitId = references.AdministrativeUnitId,
-                ownershipType = OwnershipType.Public,
+                ownershipType = InstitutionOwnershipType.Public,
                 ownerName = "Ministry of Education",
                 reason = "Approved name and scope update"
             });
@@ -139,7 +139,7 @@ public sealed class EducationalInstitutionRegistryTests : IClassFixture<NegApiFa
                 institutionTypeId = typeId,
                 ministryAuthorityId = references.MinistryId,
                 administrativeUnitId = references.AdministrativeUnitId,
-                ownershipType = OwnershipType.Private,
+                ownershipType = InstitutionOwnershipType.Private,
                 ownerName = "Independent Education Group"
             });
         Assert.Equal(HttpStatusCode.Conflict, create.StatusCode);
