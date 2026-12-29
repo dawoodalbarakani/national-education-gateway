@@ -65,15 +65,15 @@ public sealed class EducationalInstitutionRegistryTests : IClassFixture<NegApiFa
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
 
         var submitted = await client.PostAsJsonAsync(
-            $"/api/v1/registry/institutions/{institutionId}/lifecycle",
+            $"/api/v1/registry/lifecycle/institutions/{institutionId}",
             new { action = "submit", reason = "Submit institution for approval" });
         Assert.Equal(HttpStatusCode.OK, submitted.StatusCode);
         var approved = await client.PostAsJsonAsync(
-            $"/api/v1/registry/institutions/{institutionId}/lifecycle",
+            $"/api/v1/registry/lifecycle/institutions/{institutionId}",
             new { action = "approve", reason = "Institution registration approved" });
         Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
         var activated = await client.PostAsJsonAsync(
-            $"/api/v1/registry/institutions/{institutionId}/lifecycle",
+            $"/api/v1/registry/lifecycle/institutions/{institutionId}",
             new { action = "activate", reason = "Institution ready to operate" });
         Assert.Equal(HttpStatusCode.OK, activated.StatusCode);
 
