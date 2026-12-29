@@ -79,6 +79,21 @@ public sealed class ConnectorLifecycleTests : IClassFixture<NegApiFactory>
             new RecordConnectorHealthRequest(ConnectorHealthStatus.Healthy, 120, "connectivity_ok", "Adapter ping successful"),
             "neg019-health-healthy");
         Assert.Equal(201, healthy.StatusCode);
+        await using (var staleScope = _factory.Services.CreateAsyncScope())
+        {
+            var database = staleScope.ServiceProvider.GetRequiredService<NegDbContext>();
+            var healthEvent = await database.ConnectorHealthEvents.SingleAsync(item => item.Id == healthy.Data!.Id);
+            healthEvent.CheckedAt = DateTimeOffset.UtcNow.AddMinutes(-30);
+            await database.SaveChangesAsync();
+        }
+        var staleHealthEnable = await service.EnableAsync(actor, seed.InstitutionId, connectorId,
+            new ConnectorTransitionRequest("Stale health data must not enable a connector"),
+            "neg019-enable-stale-health");
+        Assert.Equal(409, staleHealthEnable.StatusCode);
+        var refreshedHealthy = await service.RecordHealthAsync(actor, seed.InstitutionId, connectorId,
+            new RecordConnectorHealthRequest(ConnectorHealthStatus.Healthy, 110, "connectivity_ok", "Fresh health report"),
+            "neg019-health-refreshed");
+        Assert.Equal(201, refreshedHealthy.StatusCode);
 
         var enabled = await service.EnableAsync(actor, seed.InstitutionId, connectorId,
             new ConnectorTransitionRequest("Health check passed"),
@@ -139,7 +154,7 @@ public sealed class ConnectorLifecycleTests : IClassFixture<NegApiFactory>
         Assert.Equal(409, cannotReconfigure.StatusCode);
 
         var history = await service.ListHealthAsync(actor, seed.InstitutionId, connectorId, "neg019-health-history");
-        Assert.Equal(4, history.Data!.Count);
+        Assert.Equal(5, history.Data!.Count);
 
         var list = await service.ListAsync(actor, seed.InstitutionId, "neg019-list");
         Assert.Contains(list.Data!, item => item.Id == connectorId && item.Status == ConnectorStatus.Retired);
