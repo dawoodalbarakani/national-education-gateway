@@ -505,7 +505,7 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
         {
             var batchId = Guid.NewGuid();
             var recordId = Guid.NewGuid();
-            var now = DateTimeOffset.UtcNow;
+            var importNow = DateTimeOffset.UtcNow;
             const string payload = "{\"externalReference\":\"RLS-KEY\",\"code\":\"RLS-KEY\",\"name\":\"RLS Import Record\",\"status\":\"active\"}";
             database.ImportBatches.Add(new ImportBatch
             {
@@ -523,8 +523,8 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                 ValidRows = 1,
                 ImportedRows = 1,
                 CreatedByUserId = userId,
-                CreatedAt = now,
-                UpdatedAt = now,
+                CreatedAt = importNow,
+                UpdatedAt = importNow,
                 Version = Guid.NewGuid()
             });
             database.ImportRecords.Add(new ImportRecord
@@ -539,9 +539,9 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                 ValidationErrorsJson = "[]",
                 Status = ImportRecordStatus.Imported,
                 AttemptCount = 1,
-                ProcessedAt = now,
-                CreatedAt = now,
-                UpdatedAt = now,
+                ProcessedAt = importNow,
+                CreatedAt = importNow,
+                UpdatedAt = importNow,
                 Version = Guid.NewGuid()
             });
             database.ImportedRecords.Add(new ImportedRecord
@@ -555,8 +555,8 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                 PayloadJson = payload,
                 SourceSystem = "rls-test",
                 LastBatchId = batchId,
-                ImportedAt = now,
-                UpdatedAt = now,
+                ImportedAt = importNow,
+                UpdatedAt = importNow,
                 Version = Guid.NewGuid()
             });
             database.ImportAttempts.Add(new ImportAttempt
@@ -569,8 +569,8 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                 AttemptNumber = 1,
                 Outcome = ImportAttemptOutcome.Imported,
                 CorrelationId = "rls-test",
-                StartedAt = now,
-                CompletedAt = now
+                StartedAt = importNow,
+                CompletedAt = importNow
             });
         }
 
