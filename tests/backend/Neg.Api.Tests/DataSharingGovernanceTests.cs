@@ -104,6 +104,19 @@ public sealed class DataSharingGovernanceTests : IClassFixture<NegApiFactory>
                 "student-transfer", DataClassification.Confidential, 30, null),
             "neg017-evaluate-revoked");
         Assert.False(afterRevocation.Data!.Allowed);
+
+        var deniedRequest = await service.CreateRequestAsync(actor, recipientId,
+            new CreateDataSharingRequest(
+                DataSharingScope.InstitutionToInstitution, ownerId, "student.attendance",
+                "quality-assurance", DataClassification.Internal, 14, null,
+                "Request attendance data for quality assurance"),
+            "neg017-denied-request");
+        Assert.Equal(201, deniedRequest.StatusCode);
+        var denied = await service.ReviewRequestAsync(actor, ownerId, deniedRequest.Data!.Id, false,
+            new ReviewDataSharingRequest("Owner declined this sharing purpose"),
+            "neg017-deny");
+        Assert.Equal(DataSharingRequestStatus.Denied, denied.Data!.Status);
+        Assert.Null(denied.Data.PolicyId);
     }
 
     [Fact]
