@@ -549,6 +549,7 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                 Id = Guid.NewGuid(),
                 InstitutionId = tenantId,
                 DataDomain = "institution.reference",
+                Classification = 1,
                 RecordKey = "RLS-KEY",
                 PayloadHash = new string('B', 64),
                 PayloadJson = payload,
