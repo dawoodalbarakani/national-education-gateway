@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Buffers.Binary;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Neg.Api.Identity;
@@ -103,10 +105,35 @@ public sealed class MultiFactorAuthenticationTests : IClassFixture<NegApiFactory
         var users = scope.ServiceProvider.GetRequiredService<UserManager<NegUser>>();
         var user = await users.FindByNameAsync(username);
         Assert.NotNull(user);
-        var code = await users.GenerateTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider);
-        Assert.True(await users.VerifyTwoFactorTokenAsync(
-            user, TokenOptions.DefaultAuthenticatorProvider, code));
-        return code;
+        var key = await users.GetAuthenticatorKeyAsync(user);
+        Assert.False(string.IsNullOrWhiteSpace(key));
+
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        var bytes = new List<byte>();
+        var buffer = 0;
+        var bits = 0;
+        foreach (var character in key!)
+        {
+            buffer = (buffer << 5) | alphabet.IndexOf(character);
+            bits += 5;
+            if (bits >= 8)
+            {
+                bits -= 8;
+                bytes.Add((byte)((buffer >> bits) & 0xff));
+            }
+        }
+
+        var counter = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30;
+        Span<byte> counterBytes = stackalloc byte[8];
+        BinaryPrimitives.WriteInt64BigEndian(counterBytes, counter);
+        using var hmac = new HMACSHA1(bytes.ToArray());
+        var hash = hmac.ComputeHash(counterBytes.ToArray());
+        var offset = hash[^1] & 0x0f;
+        var binary = ((hash[offset] & 0x7f) << 24)
+            | ((hash[offset + 1] & 0xff) << 16)
+            | ((hash[offset + 2] & 0xff) << 8)
+            | (hash[offset + 3] & 0xff);
+        return (binary % 1_000_000).ToString("D6");
     }
 
     private async Task CreatePrivilegedUserAsync(string username, string password)
