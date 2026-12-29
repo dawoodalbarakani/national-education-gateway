@@ -140,6 +140,9 @@ public sealed partial class InstitutionDataSharingService(
         if (entity is null) return Failure<DataSharingRequestDto>(StatusCodes.Status404NotFound, "data_sharing_request_not_found");
         if (entity.Status != DataSharingRequestStatus.PendingApproval)
             return Failure<DataSharingRequestDto>(StatusCodes.Status409Conflict, "data_sharing_request_not_pending");
+        if (approve && entity.RecipientInstitutionId is Guid recipientId
+            && !await IsActiveInstitutionAsync(recipientId, cancellationToken))
+            return Failure<DataSharingRequestDto>(StatusCodes.Status409Conflict, "recipient_institution_not_active");
 
         var now = DateTimeOffset.UtcNow;
         if (approve)
@@ -289,9 +292,14 @@ public sealed partial class InstitutionDataSharingService(
                 && policy.MinimumAggregationGroupSize <= request.AggregationGroupSize);
         }
 
-        var policy = await query.OrderByDescending(item => item.ApprovedAt).FirstOrDefaultAsync(cancellationToken);
+        var ownerIsActive = await IsActiveInstitutionAsync(ownerId, cancellationToken);
+        var policy = ownerIsActive
+            ? await query.OrderByDescending(item => item.ApprovedAt).FirstOrDefaultAsync(cancellationToken)
+            : null;
         var allowed = policy is not null;
-        var reasonCode = allowed ? "active_policy_match" : "no_active_sharing_policy";
+        var reasonCode = allowed
+            ? "active_policy_match"
+            : ownerIsActive ? "no_active_sharing_policy" : "owner_institution_not_active";
         var now = DateTimeOffset.UtcNow;
         database.DataSharingAuditEvents.Add(new DataSharingAuditEvent
         {
