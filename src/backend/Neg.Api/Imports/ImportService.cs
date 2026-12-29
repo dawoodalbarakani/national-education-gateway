@@ -235,7 +235,7 @@ public sealed partial class ImportService(
             return Success(await GetDetailsAsync(batch, cancellationToken), 200);
         if (batch.Status == ImportBatchStatus.Rejected)
             return Failure<ImportBatchDetailsDto>(409, "import_batch_has_no_valid_records");
-        if (batch.Status is ImportBatchStatus.Processing or ImportBatchStatus.Cancelled)
+        if (batch.Status == ImportBatchStatus.Processing)
             return Failure<ImportBatchDetailsDto>(409, "import_batch_not_processable");
 
         var eligible = await database.ImportRecords
