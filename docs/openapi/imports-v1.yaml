@@ -351,12 +351,15 @@ components:
             $ref: '#/components/schemas/ImportRecord'
     ImportAttempt:
       type: object
-      required: [id, recordId, attemptNumber, outcome, startedAt, completedAt]
+      required: [id, recordId, actorUserId, attemptNumber, outcome, startedAt, completedAt]
       properties:
         id:
           type: string
           format: uuid
         recordId:
+          type: string
+          format: uuid
+        actorUserId:
           type: string
           format: uuid
         attemptNumber:
