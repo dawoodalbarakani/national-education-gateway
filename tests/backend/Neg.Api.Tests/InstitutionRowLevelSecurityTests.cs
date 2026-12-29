@@ -206,6 +206,37 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
             await connectorDeleteTransaction.CommitAsync();
         }
 
+        await using (var importImmutabilityTransaction = await connection.BeginTransactionAsync())
+        {
+            await SetTenantAsync(connection, importImmutabilityTransaction, tenantA);
+            await using var deleteImportBatch = new NpgsqlCommand(
+                "DELETE FROM \"ImportBatches\" WHERE \"InstitutionId\" = @tenant",
+                connection, importImmutabilityTransaction);
+            deleteImportBatch.Parameters.AddWithValue("tenant", tenantA);
+            Assert.Equal(0, await deleteImportBatch.ExecuteNonQueryAsync());
+            await using var deleteImportRecords = new NpgsqlCommand(
+                "DELETE FROM \"ImportRecords\" WHERE \"InstitutionId\" = @tenant",
+                connection, importImmutabilityTransaction);
+            deleteImportRecords.Parameters.AddWithValue("tenant", tenantA);
+            Assert.Equal(0, await deleteImportRecords.ExecuteNonQueryAsync());
+            await using var deleteImportedRecords = new NpgsqlCommand(
+                "DELETE FROM \"ImportedRecords\" WHERE \"InstitutionId\" = @tenant",
+                connection, importImmutabilityTransaction);
+            deleteImportedRecords.Parameters.AddWithValue("tenant", tenantA);
+            Assert.Equal(0, await deleteImportedRecords.ExecuteNonQueryAsync());
+            await using var mutateImportAttempt = new NpgsqlCommand(
+                "UPDATE \"ImportAttempts\" SET \"Message\" = 'tampered' WHERE \"InstitutionId\" = @tenant",
+                connection, importImmutabilityTransaction);
+            mutateImportAttempt.Parameters.AddWithValue("tenant", tenantA);
+            Assert.Equal(0, await mutateImportAttempt.ExecuteNonQueryAsync());
+            await using var updateOtherTenantImport = new NpgsqlCommand(
+                "UPDATE \"ImportedRecords\" SET \"RecordKey\" = 'TAMPERED' WHERE \"InstitutionId\" = @other",
+                connection, importImmutabilityTransaction);
+            updateOtherTenantImport.Parameters.AddWithValue("other", tenantB);
+            Assert.Equal(0, await updateOtherTenantImport.ExecuteNonQueryAsync());
+            await importImmutabilityTransaction.CommitAsync();
+        }
+
         await using (var transaction = await connection.BeginTransactionAsync())
         {
             await SetTenantAsync(connection, transaction, tenantA);
