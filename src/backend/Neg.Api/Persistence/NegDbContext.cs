@@ -137,6 +137,7 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
         builder.Entity<CountryDeploymentProfile>(entity =>
         {
             entity.HasKey(profile => profile.Id);
+            entity.Property(profile => profile.Id).ValueGeneratedNever();
             entity.Property(profile => profile.CountryCode).HasMaxLength(2).IsRequired();
             entity.Property(profile => profile.CountryName).HasMaxLength(160).IsRequired();
             entity.Property(profile => profile.TimeZoneId).HasMaxLength(64).IsRequired();
