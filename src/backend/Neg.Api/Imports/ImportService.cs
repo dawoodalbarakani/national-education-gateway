@@ -645,7 +645,7 @@ public sealed partial class ImportService(
     [GeneratedRegex("^[A-Z0-9][A-Z0-9_-]{1,31}$", RegexOptions.CultureInvariant)]
     private static partial Regex CodeRegex();
 
-    [GeneratedRegex("^[A-Za-z0-9_-]{8,64}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^PSEUDO-[A-Za-z0-9_-]{8,58}$", RegexOptions.CultureInvariant)]
     private static partial Regex PseudonymousReferenceRegex();
 
     [GeneratedRegex("^[A-Za-z0-9._-]{8,128}$", RegexOptions.CultureInvariant)]
