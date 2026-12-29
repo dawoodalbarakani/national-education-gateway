@@ -57,7 +57,6 @@ paths:
       operationId: submitFederationExchange
       parameters:
         - $ref: '#/components/parameters/ContractVersion'
-        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -83,13 +82,6 @@ paths:
           description: Payload schema or classification requirement failed.
         '426':
           description: Unsupported contract version.
-    get:
-      operationId: listFederationExchanges
-      description: Not implemented in v1; use the exchange receipt ID to retrieve a single exchange.
-      deprecated: true
-      responses:
-        '410':
-          description: Use GET /api/v1/federation/exchanges/{exchangeId}.
   /api/v1/federation/exchanges/{exchangeId}:
     get:
       operationId: getFederationExchange
@@ -130,15 +122,6 @@ components:
       schema:
         type: string
         const: "1.0"
-    IdempotencyKey:
-      name: Idempotency-Key
-      in: header
-      required: false
-      description: Optional transport header; the canonical key is also carried in the request body.
-      schema:
-        type: string
-        minLength: 8
-        maxLength: 128
   schemas:
     TokenRequest:
       type: object
