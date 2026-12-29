@@ -499,7 +499,7 @@ public sealed partial class ImportService(
             && row.Payload.ValueKind == JsonValueKind.Object
             && Encoding.UTF8.GetByteCount(row.Payload.GetRawText()) <= MaximumPayloadBytes)
         && request.Records.Sum(row => (long)Encoding.UTF8.GetByteCount(row.Payload.GetRawText())) <= MaximumBatchBytes
-        && ClassificationAllowed(request.DataDomain.Trim().ToLowerInvariant(), request.Classification);
+        && ClassificationAllowed(request.DataDomain?.Trim().ToLowerInvariant() ?? string.Empty, request.Classification);
 
     private static bool ClassificationAllowed(string domain, int classification) => domain switch
     {
