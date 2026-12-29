@@ -14,6 +14,12 @@ public sealed class InstitutionTenantContextMiddleware(RequestDelegate next)
         IServiceProvider services)
     {
         var cancellationToken = context.RequestAborted;
+        if (!context.Request.Path.StartsWithSegments("/api/v1/institutions"))
+        {
+            await next(context);
+            return;
+        }
+
         var routeValue = context.GetRouteValue("institutionId")?.ToString();
         if (string.IsNullOrWhiteSpace(routeValue))
         {
