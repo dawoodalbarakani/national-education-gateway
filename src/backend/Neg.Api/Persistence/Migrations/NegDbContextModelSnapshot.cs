@@ -143,8 +143,6 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<Guid>("InstitutionId");
             entity.Property<Guid>("MembershipId");
             entity.Property<DateTimeOffset>("OccurredAt").HasColumnType("timestamp with time zone");
-            entity.Property<Guid?>("PreviousParentId");
-            entity.Property<Guid?>("NewParentId");
             entity.Property<InstitutionMembershipStatus?>("PreviousStatus").HasColumnType("integer");
             entity.Property<string>("Reason").HasMaxLength(256).HasColumnType("character varying(256)");
             entity.Property<string>("ReasonCode").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
@@ -260,6 +258,8 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<string>("Action").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
             entity.Property<string>("CorrelationId").HasMaxLength(64).HasColumnType("character varying(64)");
             entity.Property<DateTimeOffset>("OccurredAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid?>("PreviousParentId");
+            entity.Property<Guid?>("NewParentId");
             entity.Property<string>("Reason").HasMaxLength(256).HasColumnType("character varying(256)");
             entity.Property<string>("ReasonCode").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
             entity.Property<string>("RecordId").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
