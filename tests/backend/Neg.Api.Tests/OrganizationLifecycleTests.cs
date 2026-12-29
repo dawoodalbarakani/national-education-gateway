@@ -31,14 +31,14 @@ public sealed class OrganizationLifecycleTests : IClassFixture<NegApiFactory>
         await TransitionAsync(client, "ministries", targetId, "submit");
         await TransitionAsync(client, "ministries", targetId, "approve");
         var targetActivated = await TransitionAsync(client, "ministries", targetId, "activate");
-        Assert.Equal((int)RegistryStatus.Active, targetActivated.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal((int)RegistryStatus.Active, targetActivated.GetProperty("status").GetInt32());
 
         await TransitionAsync(client, "ministries", sourceId, "submit");
         await TransitionAsync(client, "ministries", sourceId, "approve");
         await TransitionAsync(client, "ministries", sourceId, "activate");
         var merged = await TransitionAsync(client, "ministries", sourceId, "merge", targetId);
-        Assert.Equal((int)RegistryStatus.Merged, merged.RootElement.GetProperty("status").GetInt32());
-        Assert.Equal(targetId, merged.RootElement.GetProperty("mergedIntoId").GetGuid());
+        Assert.Equal((int)RegistryStatus.Merged, merged.GetProperty("status").GetInt32());
+        Assert.Equal(targetId, merged.GetProperty("mergedIntoId").GetGuid());
 
         var type = await client.PostAsJsonAsync("/api/v1/registry/institutions/types",
             new { key = $"SCHOOL_{Guid.NewGuid():N}"[..16], name = "School" });
@@ -67,8 +67,8 @@ public sealed class OrganizationLifecycleTests : IClassFixture<NegApiFactory>
         await TransitionAsync(client, "institutions", institutionId, "approve");
         await TransitionAsync(client, "institutions", institutionId, "activate");
         var closed = await TransitionAsync(client, "institutions", institutionId, "close");
-        Assert.Equal((int)RegistryStatus.Closed, closed.RootElement.GetProperty("status").GetInt32());
-        Assert.NotEqual(initialVersion, closed.RootElement.GetProperty("version").GetGuid());
+        Assert.Equal((int)RegistryStatus.Closed, closed.GetProperty("status").GetInt32());
+        Assert.NotEqual(initialVersion, closed.GetProperty("version").GetGuid());
 
         var reactivation = await client.PostAsJsonAsync(
             $"/api/v1/registry/lifecycle/institutions/{institutionId}",
