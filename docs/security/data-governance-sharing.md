@@ -53,3 +53,8 @@ InstitutionDataSharingPolicies are visible to the owner and recipient, but only 
 ## Migration and limitations
 
 Migration 20261229090000_AddDataGovernanceAndSharingPolicies creates policy, request, and audit tables, integrity constraints, foreign keys, indexes, and RLS policies. This feature establishes enforceable policy decisions and governance metadata; it does not yet implement a student-record export pipeline or a national aggregation engine. Those consumers must integrate the evaluation endpoint before sharing any data.
+
+
+## Federation Hub integration
+
+The [Federation Hub](federation-hub.md) provides machine-to-machine exchange for a limited set of versioned payload contracts. It evaluates the same owner-approved institution-to-institution policies before accepting or releasing a payload; it does not bypass the default-deny governance model.
