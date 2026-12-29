@@ -13,7 +13,7 @@ type Institution = {
   administrativeUnitId?: string | null;
   ownershipType: string;
   ownerName: string;
-  status: string;
+  status: string | number;
   validFrom: string;
   validTo?: string | null;
   updatedAt: string;
@@ -48,12 +48,22 @@ type DashboardSummary = {
   recentRegistryChanges: number;
 };
 
-const statusLabels: Record<string, string> = {
-  Draft: "مسودة",
-  Active: "نشطة",
-  Suspended: "موقوفة",
-  Archived: "مؤرشفة",
+const statusNames: Record<number, string> = {
+  1: "Active", 2: "Suspended", 3: "Archived", 4: "Draft",
+  5: "PendingApproval", 6: "Approved", 7: "Merged", 8: "Closed",
 };
+const statusLabels: Record<string, string> = {
+  Draft: "مسودة", Active: "نشطة", Suspended: "موقوفة", Archived: "مؤرشفة",
+  PendingApproval: "بانتظار الاعتماد", Approved: "معتمدة",
+  Merged: "مدمجة", Closed: "مغلقة",
+};
+function statusName(value: string | number) {
+  return typeof value === "number" ? statusNames[value] ?? String(value) : value;
+}
+function statusLabel(value: string | number) {
+  const name = statusName(value);
+  return statusLabels[name] ?? name;
+}
 
 const actionLabels: Record<string, string> = {
   created: "إنشاء",
@@ -61,6 +71,10 @@ const actionLabels: Record<string, string> = {
   activated: "تفعيل",
   suspended: "إيقاف",
   retired: "إنهاء",
+  submitted: "إرسال للاعتماد",
+  approved: "اعتماد",
+  merged: "دمج",
+  closed: "إغلاق",
 };
 
 async function api<T>(url: string): Promise<T> {
@@ -75,6 +89,30 @@ async function api<T>(url: string): Promise<T> {
     }
     if (response.status === 404) throw new Error("السجل المطلوب غير موجود.");
     throw new Error(`تعذر إكمال الطلب (HTTP ${response.status}).`);
+  }
+  return response.json() as Promise<T>;
+}
+
+async function apiPost<T>(url: string, body: unknown): Promise<T> {
+  const response = await fetch(url, {
+    method: "POST",
+    credentials: "include",
+    cache: "no-store",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) throw new Error("لا تملك صلاحية تنفيذ إجراء الحوكمة هذا.");
+    const payload = await response.json().catch(() => null) as { error?: string } | null;
+    const messages: Record<string, string> = {
+      invalid_lifecycle_request: "بيانات الإجراء غير مكتملة أو غير صالحة.",
+      invalid_state_transition: "الإجراء غير مسموح به في الحالة الحالية.",
+      merge_target_required: "اختر مؤسسة مستهدفة للدمج.",
+      merge_target_must_be_active: "يجب أن تكون المؤسسة المستهدفة نشطة وسارية.",
+      organization_record_changed: "تغير السجل بالتزامن. أعد تحميله قبل المحاولة.",
+      organization_lifecycle_conflict: "تعارض تنفيذ الإجراء مع قيود السجل.",
+    };
+    throw new Error((payload?.error && messages[payload.error]) || `تعذر تنفيذ الإجراء (HTTP ${response.status}).`);
   }
   return response.json() as Promise<T>;
 }
@@ -96,6 +134,10 @@ export default function NationalAdminWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [detailError, setDetailError] = useState("");
+  const [lifecycleAction, setLifecycleAction] = useState("");
+  const [lifecycleReason, setLifecycleReason] = useState("");
+  const [mergeTargetId, setMergeTargetId] = useState("");
+  const [lifecycleBusy, setLifecycleBusy] = useState(false);
 
   const loadSummary = useCallback(async () => {
     try {
@@ -123,8 +165,21 @@ export default function NationalAdminWorkspace() {
     }
   }, []);
 
+  const availableActions = selected ? (() => {
+    const current = statusName(selected.status);
+    if (current === "Draft") return [{ value: "submit", label: "إرسال للاعتماد" }, { value: "close", label: "إغلاق السجل" }];
+    if (current === "PendingApproval") return [{ value: "approve", label: "اعتماد المؤسسة" }, { value: "close", label: "إغلاق السجل" }];
+    if (current === "Approved") return [{ value: "activate", label: "تفعيل المؤسسة" }, { value: "close", label: "إغلاق السجل" }];
+    if (current === "Active") return [{ value: "suspend", label: "إيقاف مؤقت" }, { value: "merge", label: "دمج في مؤسسة أخرى" }, { value: "close", label: "إغلاق السجل" }];
+    if (current === "Suspended") return [{ value: "activate", label: "إعادة التفعيل" }, { value: "merge", label: "دمج في مؤسسة أخرى" }, { value: "close", label: "إغلاق السجل" }];
+    return [];
+  })() : [];
+
   const openInstitution = useCallback(async (institution: Institution) => {
     setSelected(institution);
+    setLifecycleAction("");
+    setLifecycleReason("");
+    setMergeTargetId("");
     setAudit([]);
     setDetailError("");
     try {
@@ -138,6 +193,34 @@ export default function NationalAdminWorkspace() {
       setDetailError(caught instanceof Error ? caught.message : "تعذر تحميل تفاصيل المؤسسة وسجل التدقيق.");
     }
   }, []);
+
+  async function executeLifecycle(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || !lifecycleAction || !lifecycleReason.trim()) return;
+    if (lifecycleAction === "merge" && !mergeTargetId) {
+      setDetailError("اختر المؤسسة المستهدفة قبل تنفيذ الدمج.");
+      return;
+    }
+    setLifecycleBusy(true);
+    setDetailError("");
+    try {
+      const updated = await apiPost<Institution>(
+        `/api/v1/registry/lifecycle/institutions/${selected.id}`,
+        { action: lifecycleAction, reason: lifecycleReason.trim(), targetId: lifecycleAction === "merge" ? mergeTargetId : null },
+      );
+      setSelected(updated);
+      setLifecycleAction("");
+      setLifecycleReason("");
+      setMergeTargetId("");
+      await openInstitution(updated);
+      await search(page, query, status);
+      await loadSummary();
+    } catch (caught) {
+      setDetailError(caught instanceof Error ? caught.message : "تعذر تنفيذ إجراء دورة الحياة.");
+    } finally {
+      setLifecycleBusy(false);
+    }
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -208,7 +291,7 @@ export default function NationalAdminWorkspace() {
                   <thead><tr><th>رمز المؤسسة</th><th>الاسم الرسمي</th><th>المالك</th><th>الحالة</th><th>آخر تحديث</th><th>التفاصيل</th></tr></thead>
                   <tbody>{results.items.map((item) => <tr key={item.id}>
                     <td dir="ltr">{item.code}</td><td>{item.displayName || item.officialName}</td><td>{item.ownerName}</td>
-                    <td><span className={styles.statusTag}>{statusLabels[item.status] ?? item.status}</span></td><td>{dateLabel(item.updatedAt)}</td>
+                    <td><span className={styles.statusTag}>{statusLabel(item.status)}</span></td><td>{dateLabel(item.updatedAt)}</td>
                     <td><button className={styles.textButton} type="button" onClick={() => void openInstitution(item)}>عرض السجل</button></td>
                   </tr>)}</tbody>
                 </table>
@@ -229,9 +312,40 @@ export default function NationalAdminWorkspace() {
               <div><dt>الوحدة الإدارية</dt><dd dir="ltr">{selected.administrativeUnitId || "—"}</dd></div>
               <div><dt>نوع الملكية</dt><dd>{selected.ownershipType}</dd></div>
               <div><dt>تاريخ السريان</dt><dd>{dateLabel(selected.validFrom)}</dd></div>
-              <div><dt>الحالة</dt><dd>{statusLabels[selected.status] ?? selected.status}</dd></div>
+              <div><dt>الحالة</dt><dd>{statusLabel(selected.status)}</dd></div>
               <div><dt>تاريخ آخر تحديث</dt><dd>{dateLabel(selected.updatedAt)}</dd></div>
             </dl>
+            {availableActions.length > 0 && (
+              <section className={styles.lifecyclePanel} aria-labelledby="lifecycle-title">
+                <div className={styles.auditHeading}><h3 id="lifecycle-title">إجراءات الحوكمة ودورة الحياة</h3><span>كل إجراء يسجل في سجل التدقيق</span></div>
+                <form className={styles.lifecycleForm} onSubmit={executeLifecycle}>
+                  <label>الإجراء المتاح
+                    <select required value={lifecycleAction} onChange={(event) => { setLifecycleAction(event.target.value); setMergeTargetId(""); }}>
+                      <option value="">اختر الإجراء</option>
+                      {availableActions.map((action) => <option key={action.value} value={action.value}>{action.label}</option>)}
+                    </select>
+                  </label>
+                  {lifecycleAction === "merge" && (
+                    <label>المؤسسة المستهدفة (يجب أن تكون نشطة)
+                      <select required value={mergeTargetId} onChange={(event) => setMergeTargetId(event.target.value)}>
+                        <option value="">اختر المؤسسة المستهدفة</option>
+                        {(results?.items ?? []).filter((item) => item.id !== selected.id && statusName(item.status) === "Active").map((item) => (
+                          <option key={item.id} value={item.id}>{item.displayName || item.officialName} · {item.code}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <label className={styles.lifecycleReason}>سبب الإجراء (إلزامي، حتى 256 حرفاً)
+                    <textarea required minLength={3} maxLength={256} value={lifecycleReason} onChange={(event) => setLifecycleReason(event.target.value)} placeholder="وثّق المبرر النظامي والإداري للإجراء..." />
+                  </label>
+                  <p className={styles.lifecycleHint}>تُتحقق صلاحية الانتقال والحالة الفعلية للمؤسسة المستهدفة على الخادم. لا تمنح الواجهة صلاحيات إضافية.</p>
+                  <button className={styles.primaryButton} type="submit" disabled={lifecycleBusy || !lifecycleAction || !lifecycleReason.trim() || (lifecycleAction === "merge" && !mergeTargetId)}>
+                    {lifecycleBusy ? "جارٍ تنفيذ الإجراء..." : "تنفيذ الإجراء وتحديث سجل التدقيق"}
+                  </button>
+                </form>
+              </section>
+            )}
+            {availableActions.length === 0 && <p className={styles.muted}>لا توجد إجراءات انتقال متاحة لهذه الحالة. السجل في حالة نهائية أو غير قابلة للتغيير.</p>}
             <div className={styles.auditHeading}><h3>سجل التدقيق</h3><span>{audit.length.toLocaleString("ar")} حدث</span></div>
             {audit.length === 0 ? <p className={styles.muted}>لا توجد أحداث تدقيق متاحة لهذا السجل.</p> : <ol className={styles.auditList}>{audit.map((event) => <li key={event.id}><div><strong>{actionLabels[event.action] ?? event.action}</strong><time>{dateLabel(event.occurredAt)}</time></div><p>{event.previousStatus || event.newStatus ? `${statusLabels[event.previousStatus ?? ""] ?? event.previousStatus ?? "—"} ← ${statusLabels[event.newStatus ?? ""] ?? event.newStatus ?? "—"}` : event.reasonCode ?? "تغيير في بيانات السجل"}</p>{event.reason && <small>السبب: {event.reason}</small>}<small>معرّف المنفذ: <bdi>{event.actorUserId}</bdi></small>{event.correlationId && <small>معرّف التتبع: <bdi>{event.correlationId}</bdi></small>}</li>)}</ol>}
           </section>
