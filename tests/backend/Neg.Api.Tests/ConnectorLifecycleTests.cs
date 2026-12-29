@@ -39,6 +39,12 @@ public sealed class ConnectorLifecycleTests : IClassFixture<NegApiFactory>
                 ConnectorType.StudentInformationSystem, "openemis", "2.0", "2.4.1"),
             "neg019-invalid-version");
         Assert.Equal(400, invalidVersion.StatusCode);
+        var invalidProviderVersion = await service.CreateAsync(actor, seed.InstitutionId,
+            new CreateConnectorRequest(
+                "SIS_BAD_PROVIDER", "Invalid Provider Version",
+                ConnectorType.StudentInformationSystem, "openemis", "1.0", "latest"),
+            "neg019-invalid-provider-version");
+        Assert.Equal(400, invalidProviderVersion.StatusCode);
 
         var connectorId = created.Data.Id;
         var beforeHealth = await service.EnableAsync(actor, seed.InstitutionId, connectorId,
@@ -100,6 +106,20 @@ public sealed class ConnectorLifecycleTests : IClassFixture<NegApiFactory>
             "neg019-enable");
         Assert.Equal(200, enabled.StatusCode);
         Assert.Equal(ConnectorStatus.Enabled, enabled.Data!.Status);
+
+        var configureWhileEnabled = await service.ConfigureAsync(actor, seed.InstitutionId, connectorId,
+            new ConfigureConnectorRequest(validConfig.RootElement.Clone(),
+                "vault://neg/connectors/sis-main", "Configuration changes require disable"),
+            "neg019-configure-enabled");
+        Assert.Equal(409, configureWhileEnabled.StatusCode);
+        var retireWhileEnabled = await service.RetireAsync(actor, seed.InstitutionId, connectorId,
+            new ConnectorTransitionRequest("Disable before retirement"),
+            "neg019-retire-enabled");
+        Assert.Equal(409, retireWhileEnabled.StatusCode);
+        var unhealthyWithoutReason = await service.RecordHealthAsync(actor, seed.InstitutionId, connectorId,
+            new RecordConnectorHealthRequest(ConnectorHealthStatus.Unhealthy, null, null, "Missing reason code"),
+            "neg019-health-invalid");
+        Assert.Equal(400, unhealthyWithoutReason.StatusCode);
 
         var degraded = await service.RecordHealthAsync(actor, seed.InstitutionId, connectorId,
             new RecordConnectorHealthRequest(ConnectorHealthStatus.Degraded, 2400, "slow_response", "Provider response is slow"),
