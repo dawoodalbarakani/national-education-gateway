@@ -149,7 +149,6 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<IInstitutionAuthorizationService, InstitutionAuthorizationService>();
 builder.Services.AddScoped<IInstitutionMembershipService, InstitutionMembershipService>();
-builder.Services.AddScoped<IInstitutionMembershipService, InstitutionMembershipService>();
 builder.Services.AddScoped<IAuthorizationHandler, InstitutionPermissionHandler>();
 
 builder.Services.AddHealthChecks()
@@ -194,7 +193,6 @@ app.MapGet("/api/v1/system/info", (IOptions<PlatformOptions> options) => Results
 
 app.MapAuthenticationEndpoints();
 app.MapOidcAuthenticationEndpoints();
-app.MapInstitutionMembershipEndpoints();
 app.MapInstitutionMembershipEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
