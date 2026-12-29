@@ -6,6 +6,7 @@ using Neg.Api.Identity;
 using Neg.Api.Authorization;
 using Neg.Api.Registry;
 using Neg.Api.Federation;
+using Neg.Api.Connectors;
 
 namespace Neg.Api.Persistence;
 
@@ -53,7 +54,8 @@ public sealed class NegDbContext(
         InstitutionMembership or InstitutionMembershipLifecycleEvent or InstitutionRole
         or MembershipRole or RolePermission or AuthorizationDecisionAudit
         or InstitutionDataSharingPolicy or DataSharingRequest or DataSharingAuditEvent
-        or FederationExchangeRecord or FederationExchangeAuditEvent;
+        or FederationExchangeRecord or FederationExchangeAuditEvent
+        or IntegrationConnector or ConnectorHealthEvent or ConnectorAuditEvent;
 
     private static bool IsWithinTenant(object entity, Guid tenantId) => entity switch
     {
@@ -68,6 +70,9 @@ public sealed class NegDbContext(
         DataSharingAuditEvent value => value.OwnerInstitutionId == tenantId || value.RecipientInstitutionId == tenantId,
         FederationExchangeRecord value => value.DestinationInstitutionId == tenantId,
         FederationExchangeAuditEvent value => value.DestinationInstitutionId == tenantId,
+        IntegrationConnector value => value.InstitutionId == tenantId,
+        ConnectorHealthEvent value => value.InstitutionId == tenantId,
+        ConnectorAuditEvent value => value.InstitutionId == tenantId,
         _ => false
     };
 
@@ -91,6 +96,9 @@ public sealed class NegDbContext(
     public DbSet<FederationAccessToken> FederationAccessTokens => Set<FederationAccessToken>();
     public DbSet<FederationExchangeRecord> FederationExchangeRecords => Set<FederationExchangeRecord>();
     public DbSet<FederationExchangeAuditEvent> FederationExchangeAuditEvents => Set<FederationExchangeAuditEvent>();
+    public DbSet<IntegrationConnector> IntegrationConnectors => Set<IntegrationConnector>();
+    public DbSet<ConnectorHealthEvent> ConnectorHealthEvents => Set<ConnectorHealthEvent>();
+    public DbSet<ConnectorAuditEvent> ConnectorAuditEvents => Set<ConnectorAuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -533,6 +541,68 @@ public sealed class NegDbContext(
             entity.HasIndex(entry => new { entry.DestinationInstitutionId, entry.OccurredAt });
             entity.HasIndex(entry => entry.ExchangeId);
             entity.ToTable("FederationExchangeAuditEvents");
+        });
+
+        builder.Entity<IntegrationConnector>(entity =>
+        {
+            entity.HasKey(connector => connector.Id);
+            entity.Property(connector => connector.Key).HasMaxLength(48).IsRequired();
+            entity.Property(connector => connector.DisplayName).HasMaxLength(160).IsRequired();
+            entity.Property(connector => connector.Type).IsRequired();
+            entity.Property(connector => connector.Provider).HasMaxLength(64).IsRequired();
+            entity.Property(connector => connector.ContractVersion).HasMaxLength(16).IsRequired();
+            entity.Property(connector => connector.ProviderVersion).HasMaxLength(32).IsRequired();
+            entity.Property(connector => connector.ConfigurationJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(connector => connector.CredentialsReference).HasMaxLength(512);
+            entity.Property(connector => connector.Status).IsRequired();
+            entity.Property(connector => connector.CreatedAt).IsRequired();
+            entity.Property(connector => connector.UpdatedAt).IsRequired();
+            entity.Property(connector => connector.Version).IsConcurrencyToken();
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(connector => connector.InstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(connector => new { connector.InstitutionId, connector.Key }).IsUnique();
+            entity.HasIndex(connector => new { connector.InstitutionId, connector.Status });
+            entity.ToTable("IntegrationConnectors", table =>
+            {
+                table.HasCheckConstraint("CK_IntegrationConnectors_Status", "\"Status\" BETWEEN 1 AND 5");
+                table.HasCheckConstraint("CK_IntegrationConnectors_Type", "\"Type\" BETWEEN 1 AND 7");
+            });
+        });
+
+        builder.Entity<ConnectorHealthEvent>(entity =>
+        {
+            entity.HasKey(health => health.Id);
+            entity.Property(health => health.Status).IsRequired();
+            entity.Property(health => health.ReasonCode).HasMaxLength(64);
+            entity.Property(health => health.Details).HasMaxLength(256);
+            entity.Property(health => health.CorrelationId).HasMaxLength(64);
+            entity.Property(health => health.CheckedAt).IsRequired();
+            entity.HasOne<IntegrationConnector>().WithMany()
+                .HasForeignKey(health => health.ConnectorId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(health => health.InstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(health => new { health.InstitutionId, health.ConnectorId, health.CheckedAt });
+            entity.ToTable("ConnectorHealthEvents", table =>
+            {
+                table.HasCheckConstraint("CK_ConnectorHealthEvents_Status", "\"Status\" BETWEEN 0 AND 3");
+                table.HasCheckConstraint("CK_ConnectorHealthEvents_Latency", "\"LatencyMs\" IS NULL OR (\"LatencyMs\" >= 0 AND \"LatencyMs\" <= 120000)");
+            });
+        });
+
+        builder.Entity<ConnectorAuditEvent>(entity =>
+        {
+            entity.HasKey(entry => entry.Id);
+            entity.Property(entry => entry.Action).HasMaxLength(32).IsRequired();
+            entity.Property(entry => entry.ReasonCode).HasMaxLength(64).IsRequired();
+            entity.Property(entry => entry.Reason).HasMaxLength(256);
+            entity.Property(entry => entry.CorrelationId).HasMaxLength(64);
+            entity.Property(entry => entry.OccurredAt).IsRequired();
+            entity.HasOne<IntegrationConnector>().WithMany()
+                .HasForeignKey(entry => entry.ConnectorId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(entry => entry.InstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(entry => new { entry.InstitutionId, entry.ConnectorId, entry.OccurredAt });
+            entity.ToTable("ConnectorAuditEvents");
         });
     }
 }

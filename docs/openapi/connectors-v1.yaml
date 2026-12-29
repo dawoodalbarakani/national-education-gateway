@@ -1,0 +1,386 @@
+openapi: 3.1.0
+info:
+  title: NEG Integration Connector API
+  version: 1.0.0
+  description: Institution-scoped connector registration, configuration, health, and lifecycle.
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: neg.example.gov
+security:
+  - negSession: []
+paths:
+  /api/v1/institutions/{institutionId}/connectors/contracts:
+    get:
+      operationId: getConnectorContractCatalog
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: Supported connector contract and credential-reference schemes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorContractCatalog'
+  /api/v1/institutions/{institutionId}/connectors:
+    post:
+      operationId: createIntegrationConnector
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConnectorRequest'
+      responses:
+        '201':
+          description: Connector registered in Draft state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connector'
+        '400':
+          description: Invalid registration or unsupported contract/provider version.
+        '403':
+          description: Missing connectors:manage:any permission.
+        '409':
+          description: Connector key already exists in the institution.
+    get:
+      operationId: listIntegrationConnectors
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: Institution connector registry.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Connector'
+  /api/v1/institutions/{institutionId}/connectors/{connectorId}:
+    get:
+      operationId: getIntegrationConnector
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/ConnectorId'
+      responses:
+        '200':
+          description: Connector and latest health summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connector'
+        '404':
+          description: Connector not found in the current institution.
+  /api/v1/institutions/{institutionId}/connectors/{connectorId}/configuration:
+    put:
+      operationId: configureIntegrationConnector
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/ConnectorId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigureConnectorRequest'
+      responses:
+        '200':
+          description: Configuration accepted; connector returns to Configured state.
+        '400':
+          description: Invalid configuration or secret reference.
+        '409':
+          description: Connector is Enabled or Retired.
+  /api/v1/institutions/{institutionId}/connectors/{connectorId}/health-checks:
+    post:
+      operationId: recordConnectorHealth
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/ConnectorId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HealthReport'
+      responses:
+        '201':
+          description: Health event recorded; an Unhealthy report auto-disables an Enabled connector.
+        '400':
+          description: Invalid health report.
+        '403':
+          description: Missing connectors:health:any permission.
+    get:
+      operationId: listConnectorHealth
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/ConnectorId'
+      responses:
+        '200':
+          description: Latest 50 health events, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HealthEvent'
+  /api/v1/institutions/{institutionId}/connectors/{connectorId}/audit-events:
+    get:
+      operationId: listConnectorAuditEvents
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/ConnectorId'
+      responses:
+        '200':
+          description: Latest 100 immutable lifecycle and health audit events.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, connectorId, actorUserId, action, reasonCode, occurredAt]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    connectorId:
+                      type: string
+                      format: uuid
+                    actorUserId:
+                      type: string
+                      format: uuid
+                    action:
+                      type: string
+                    reasonCode:
+                      type: string
+                    reason:
+                      type: string
+                    occurredAt:
+                      type: string
+                      format: date-time
+  /api/v1/institutions/{institutionId}/connectors/{connectorId}/enable:
+    post:
+      operationId: enableIntegrationConnector
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/ConnectorId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      responses:
+        '200':
+          description: Connector enabled.
+        '409':
+          description: Requires Configured or Disabled state and a Healthy report no older than 15 minutes and newer than the latest configuration or lifecycle update.
+  /api/v1/institutions/{institutionId}/connectors/{connectorId}/disable:
+    post:
+      operationId: disableIntegrationConnector
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/ConnectorId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      responses:
+        '200':
+          description: Connector disabled.
+        '409':
+          description: Connector is not Enabled.
+  /api/v1/institutions/{institutionId}/connectors/{connectorId}/retire:
+    post:
+      operationId: retireIntegrationConnector
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/ConnectorId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransitionRequest'
+      responses:
+        '200':
+          description: Connector retired; terminal state.
+        '409':
+          description: Enabled connectors must be disabled before retirement.
+components:
+  securitySchemes:
+    negSession:
+      type: apiKey
+      in: cookie
+      name: __Host-NEG.Auth
+  parameters:
+    InstitutionId:
+      name: institutionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ConnectorId:
+      name: connectorId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    CreateConnectorRequest:
+      type: object
+      additionalProperties: false
+      required: [key, displayName, type, provider, contractVersion, providerVersion]
+      properties:
+        key:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_-]{1,47}$'
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 160
+        type:
+          type: integer
+          enum: [1, 2, 3, 4, 5, 6, 7]
+        provider:
+          type: string
+          pattern: '^[a-z][a-z0-9._-]{1,63}$'
+        contractVersion:
+          type: string
+          const: "1.0"
+        providerVersion:
+          type: string
+          pattern: '^\d+\.\d+(\.\d+)?([+-][A-Za-z0-9.-]+)?$'
+    ConfigureConnectorRequest:
+      type: object
+      additionalProperties: false
+      required: [configuration, credentialsReference, reason]
+      properties:
+        configuration:
+          type: object
+          description: JSON object up to 64 KiB; secret-like property names and embedded credentials are rejected.
+        credentialsReference:
+          type: string
+          pattern: '^(vault|aws-secretsmanager|azure-keyvault|gcp-secretmanager)://[^?#]+$'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 256
+    TransitionRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 256
+    HealthReport:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: integer
+          enum: [0, 1, 2, 3]
+        latencyMs:
+          type: integer
+          minimum: 0
+          maximum: 120000
+        reasonCode:
+          type: string
+          pattern: '^[a-z][a-z0-9._-]{1,63}$'
+        details:
+          type: string
+          maxLength: 256
+    Connector:
+      type: object
+      required: [id, institutionId, key, displayName, type, provider, contractVersion, providerVersion, configuration, status, latestHealthStatus, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        institutionId:
+          type: string
+          format: uuid
+        key:
+          type: string
+        displayName:
+          type: string
+        type:
+          type: integer
+        provider:
+          type: string
+        contractVersion:
+          type: string
+        providerVersion:
+          type: string
+        configuration:
+          type: object
+        credentialsReference:
+          type: string
+        status:
+          type: integer
+          enum: [1, 2, 3, 4, 5]
+        latestHealthStatus:
+          type: integer
+          enum: [0, 1, 2, 3]
+        latestHealthAt:
+          type: string
+          format: date-time
+        version:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    HealthEvent:
+      type: object
+      required: [id, connectorId, status, checkedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        connectorId:
+          type: string
+          format: uuid
+        status:
+          type: integer
+        latencyMs:
+          type: integer
+        reasonCode:
+          type: string
+        details:
+          type: string
+        checkedAt:
+          type: string
+          format: date-time
+    ConnectorContractCatalog:
+      type: object
+      required: [currentContractVersion, supportedContractVersions, supportedSecretReferenceSchemes, maximumConfigurationBytes, healthFreshnessMinutes]
+      properties:
+        currentContractVersion:
+          type: string
+        supportedContractVersions:
+          type: array
+          items:
+            type: string
+        supportedSecretReferenceSchemes:
+          type: array
+          items:
+            type: string
+        maximumConfigurationBytes:
+          type: integer
+        healthFreshnessMinutes:
+          type: integer
