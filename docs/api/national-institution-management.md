@@ -35,3 +35,14 @@ draft updates, lifecycle transitions, and audit history remain governed by
 the existing registry endpoints and their authorization requirements.
 
 Invalid pagination or an overlong search term returns HTTP 400.
+
+## Administrative hierarchy audit history
+
+National administrators can retrieve the bounded, read-only audit history for an administrative hierarchy unit:
+
+- `GET /api/v1/admin/administrative/units/{unitId}/audit?limit=50`
+- Access is restricted to `PlatformAdministrator` and `CountryAdministrator`.
+- `limit` defaults to 50 and must be between 1 and 100.
+- The response contains registry metadata only: action, actor identifier, status and parent changes, reason, correlation identifier, and timestamp.
+- The endpoint verifies that the referenced administrative unit exists and returns no tenant operational data.
+- The national hierarchy workspace exposes this history through the unit registry's **سجل التدقيق** action. It is read-only and reports authorization or retrieval failures without weakening server-side access controls.
