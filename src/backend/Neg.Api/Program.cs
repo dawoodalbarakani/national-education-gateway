@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using Neg.Api.Identity;
 using Neg.Api.Authorization;
 using Neg.Api.Persistence;
+using Neg.Api.Registry;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
@@ -245,6 +246,7 @@ app.MapAuthenticationEndpoints();
 app.MapMultiFactorAuthenticationEndpoints();
 app.MapOidcAuthenticationEndpoints();
 app.MapInstitutionMembershipEndpoints();
+app.MapCountryRegistryEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
