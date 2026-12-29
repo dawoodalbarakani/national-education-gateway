@@ -10,6 +10,11 @@ public sealed class AddAdministrativeHierarchy : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.AddColumn<Guid>(
+            name: "PreviousParentId", table: "RegistryAuditEvents", type: "uuid", nullable: true);
+        migrationBuilder.AddColumn<Guid>(
+            name: "NewParentId", table: "RegistryAuditEvents", type: "uuid", nullable: true);
+
         migrationBuilder.CreateTable(
             name: "AdministrativeUnitTypes",
             columns: table => new
@@ -96,10 +101,6 @@ public sealed class AddAdministrativeHierarchy : Migration
             table: "AdministrativeUnits",
             columns: new[] { "ParentId", "ParentTypeId" });
         migrationBuilder.CreateIndex(
-            name: "IX_AdministrativeUnits_TypeId",
-            table: "AdministrativeUnits",
-            column: "TypeId");
-        migrationBuilder.CreateIndex(
             name: "IX_AdministrativeUnits_ParentId_Status",
             table: "AdministrativeUnits",
             columns: new[] { "ParentId", "Status" });
@@ -108,6 +109,8 @@ public sealed class AddAdministrativeHierarchy : Migration
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropTable("AdministrativeUnits");
+        migrationBuilder.DropColumn(name: "PreviousParentId", table: "RegistryAuditEvents");
+        migrationBuilder.DropColumn(name: "NewParentId", table: "RegistryAuditEvents");
         migrationBuilder.DropTable("AdministrativeUnitTypes");
     }
 }
