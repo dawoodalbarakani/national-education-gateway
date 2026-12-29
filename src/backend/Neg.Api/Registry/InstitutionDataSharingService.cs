@@ -397,11 +397,14 @@ public sealed partial class InstitutionDataSharingService(
     }
 
     private static bool IsValidAggregation(
-        string domain, string purpose, DataClassification classification, int? groupSize) =>
-        domain.Trim().StartsWith("national-aggregate.", StringComparison.OrdinalIgnoreCase)
-        && purpose.Trim().ToLowerInvariant() is "national-reporting" or "quality-assurance"
-        && classification <= DataClassification.Internal
-        && groupSize is >= 10;
+        string? domain, string? purpose, DataClassification classification, int? groupSize)
+    {
+        if (string.IsNullOrWhiteSpace(domain) || string.IsNullOrWhiteSpace(purpose)) return false;
+        return domain.Trim().StartsWith("national-aggregate.", StringComparison.OrdinalIgnoreCase)
+            && purpose.Trim().ToLowerInvariant() is "national-reporting" or "quality-assurance"
+            && classification <= DataClassification.Internal
+            && groupSize is >= 10;
+    }
 
     private static DataSharingAuditEvent CreateAudit(
         DataSharingRequest request,
