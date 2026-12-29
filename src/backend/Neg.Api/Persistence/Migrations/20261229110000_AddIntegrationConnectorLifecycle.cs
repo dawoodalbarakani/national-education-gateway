@@ -34,6 +34,8 @@ public sealed class AddIntegrationConnectorLifecycle : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_IntegrationConnectors", x => x.Id);
+                table.CheckConstraint("CK_IntegrationConnectors_Status", "\"Status\" BETWEEN 1 AND 5");
+                table.CheckConstraint("CK_IntegrationConnectors_Type", "\"Type\" BETWEEN 1 AND 7");
                 table.ForeignKey(
                     name: "FK_IntegrationConnectors_EducationalInstitutions_InstitutionId",
                     column: x => x.InstitutionId,
@@ -60,6 +62,8 @@ public sealed class AddIntegrationConnectorLifecycle : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_ConnectorHealthEvents", x => x.Id);
+                table.CheckConstraint("CK_ConnectorHealthEvents_Status", "\"Status\" BETWEEN 0 AND 3");
+                table.CheckConstraint("CK_ConnectorHealthEvents_Latency", "\"LatencyMs\" IS NULL OR (\"LatencyMs\" >= 0 AND \"LatencyMs\" <= 120000)");
                 table.ForeignKey(
                     name: "FK_ConnectorHealthEvents_IntegrationConnectors_ConnectorId",
                     column: x => x.ConnectorId,
