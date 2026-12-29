@@ -195,7 +195,8 @@ public sealed partial class FederationExchangeService(
 
         using var payload = JsonDocument.Parse(exchange.PayloadJson);
         return Success(new FederationExchangeDto(
-            exchange.Id, exchange.SourceInstitutionId, exchange.DestinationInstitutionId,
+            exchange.Id, exchange.Status.ToString(), exchange.ContractVersion,
+            exchange.SourceInstitutionId, exchange.DestinationInstitutionId,
             exchange.DataDomain, exchange.Purpose, exchange.Classification, exchange.RetentionDays,
             exchange.PayloadSchemaVersion, exchange.PayloadHash, payload.RootElement.Clone(),
             exchange.ReceivedAt), 200);
