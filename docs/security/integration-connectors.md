@@ -20,7 +20,7 @@ Allowed transitions:
 - Enabled → Retired is not allowed; disable first.
 - Retired has no outgoing transitions.
 
-Configuration changes are allowed only in Draft, Configured, or Disabled and return the connector to Configured. Re-enabling requires the latest health report to be Healthy and no older than 15 minutes. A new Unhealthy report automatically disables an Enabled connector. Degraded health is observable but does not automatically disable it.
+Configuration changes are allowed only in Draft, Configured, or Disabled and return the connector to Configured. Re-enabling requires the latest health report to be Healthy, no older than 15 minutes, and newer than the latest configuration or lifecycle update. A new Unhealthy report automatically disables an Enabled connector. Degraded health is observable but does not automatically disable it.
 
 ## Configuration and secrets
 
