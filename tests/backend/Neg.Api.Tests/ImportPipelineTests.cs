@@ -134,6 +134,17 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
             Assert.Equal(2, protectedRecord.Classification);
         }
 
+        var learnerBatch = await service.CreateBatchAsync(actor, seed.InstitutionId,
+            new CreateImportBatchRequest(
+                "sis-alpha", "learner.enrollment", "1.0", 3, ImportMode.CreateOnly,
+                "import-idempotency-0006",
+                [Row("ENR-001", """{"externalReference":"ENR-001","learnerReference":"PSEUDO-ABCD1234","termCode":"TERM-01","courseCode":"COURSE-01","status":"active"}""")]),
+            "neg020-learner-enrollment");
+        Assert.Equal(ImportBatchStatus.Ready, learnerBatch.Data!.Batch.Status);
+        var learnerProcessed = await service.ProcessBatchAsync(actor, seed.InstitutionId,
+            learnerBatch.Data.Batch.Id, "neg020-learner-process");
+        Assert.Equal(ImportBatchStatus.Completed, learnerProcessed.Data!.Batch.Status);
+
         var catalog = service.GetContractCatalog();
         Assert.Equal("1.0", catalog.CurrentSchemaVersion);
         Assert.Contains("learner.enrollment", catalog.SupportedDomains);
