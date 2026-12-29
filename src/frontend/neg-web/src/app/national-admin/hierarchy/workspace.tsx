@@ -40,7 +40,7 @@ type UnitAuditEvent = {
 const endpoint = "/api/v1/registry/administrative";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${endpoint}${path}`, {
+  const response = await fetch(`${path.startsWith("/api/v1/admin/") ? "" : endpoint}${path}`, {
     ...init,
     credentials: "include",
     cache: "no-store",
