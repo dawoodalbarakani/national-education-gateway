@@ -631,6 +631,9 @@ public sealed partial class ImportService(
                     WriteCanonicalJson(writer, item);
                 writer.WriteEndArray();
                 break;
+            case JsonValueKind.String:
+                writer.WriteStringValue(element.GetString()?.Trim());
+                break;
             default:
                 element.WriteTo(writer);
                 break;
