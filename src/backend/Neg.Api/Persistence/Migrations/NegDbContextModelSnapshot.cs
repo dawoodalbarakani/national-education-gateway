@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Neg.Api.Identity;
 using Neg.Api.Federation;
 using Neg.Api.Connectors;
+using Neg.Api.Imports;
 using Neg.Api.Authorization;
 using Neg.Api.Registry;
 using Neg.Api.Persistence;
@@ -613,6 +614,114 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.ToTable("ConnectorAuditEvents");
         });
 
+        modelBuilder.Entity<ImportBatch>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<string>("CorrelationId").HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<int>("Classification");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("CreatedByUserId");
+            entity.Property<string>("DataDomain").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<Guid>("InstitutionId");
+            entity.Property<string>("IdempotencyKey").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
+            entity.Property<int>("ImportedRows");
+            entity.Property<int>("DuplicateRows");
+            entity.Property<int>("UpdatedRows");
+            entity.Property<int>("ConflictRows");
+            entity.Property<int>("FailedRows");
+            entity.Property<int>("RejectedRows");
+            entity.Property<int>("ValidRows");
+            entity.Property<int>("TotalRows");
+            entity.Property<ImportMode>("Mode").HasColumnType("integer");
+            entity.Property<string>("RequestHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("SchemaVersion").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property<string>("SourceSystem").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<ImportBatchStatus>("Status").HasColumnType("integer");
+            entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("Version").IsConcurrencyToken();
+            entity.HasKey("Id");
+            entity.HasIndex("InstitutionId", "CreatedAt");
+            entity.HasIndex("InstitutionId", "SourceSystem", "DataDomain", "IdempotencyKey").IsUnique();
+            entity.ToTable("ImportBatches", table =>
+            {
+                table.HasCheckConstraint("CK_ImportBatches_Classification", "\"Classification\" BETWEEN 1 AND 4");
+                table.HasCheckConstraint("CK_ImportBatches_Mode", "\"Mode\" BETWEEN 1 AND 2");
+                table.HasCheckConstraint("CK_ImportBatches_Status", "\"Status\" BETWEEN 1 AND 6");
+                table.HasCheckConstraint("CK_ImportBatches_TotalRows", "\"TotalRows\" BETWEEN 1 AND 5000");
+            });
+        });
+
+        modelBuilder.Entity<ImportRecord>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<int>("AttemptCount");
+            entity.Property<Guid>("BatchId");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("InstitutionId");
+            entity.Property<string>("LastErrorCode").HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<DateTimeOffset?>("ProcessedAt").HasColumnType("timestamp with time zone");
+            entity.Property<string>("PayloadHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("PayloadJson").IsRequired().HasColumnType("jsonb");
+            entity.Property<string>("RecordKey").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
+            entity.Property<int>("RowNumber");
+            entity.Property<ImportRecordStatus>("Status").HasColumnType("integer");
+            entity.Property<string>("ValidationErrorsJson").IsRequired().HasColumnType("jsonb");
+            entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("Version").IsConcurrencyToken();
+            entity.HasKey("Id");
+            entity.HasIndex("BatchId", "RowNumber").IsUnique();
+            entity.HasIndex("BatchId", "Status");
+            entity.ToTable("ImportRecords", table =>
+            {
+                table.HasCheckConstraint("CK_ImportRecords_AttemptCount", "\"AttemptCount\" BETWEEN 0 AND 3");
+                table.HasCheckConstraint("CK_ImportRecords_RowNumber", "\"RowNumber\" BETWEEN 1 AND 5000");
+                table.HasCheckConstraint("CK_ImportRecords_Status", "\"Status\" BETWEEN 1 AND 8");
+            });
+        });
+
+        modelBuilder.Entity<ImportedRecord>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<string>("DataDomain").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<Guid>("InstitutionId");
+            entity.Property<DateTimeOffset>("ImportedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("LastBatchId");
+            entity.Property<string>("PayloadHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("PayloadJson").IsRequired().HasColumnType("jsonb");
+            entity.Property<string>("RecordKey").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
+            entity.Property<string>("SourceSystem").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("Version").IsConcurrencyToken();
+            entity.HasKey("Id");
+            entity.HasIndex("InstitutionId", "DataDomain", "RecordKey").IsUnique();
+            entity.HasIndex("LastBatchId");
+            entity.ToTable("ImportedRecords");
+        });
+
+        modelBuilder.Entity<ImportAttempt>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<int>("AttemptNumber");
+            entity.Property<Guid>("BatchId");
+            entity.Property<DateTimeOffset>("CompletedAt").HasColumnType("timestamp with time zone");
+            entity.Property<string>("CorrelationId").HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("ErrorCode").HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<Guid>("InstitutionId");
+            entity.Property<string>("Message").HasMaxLength(256).HasColumnType("character varying(256)");
+            entity.Property<ImportAttemptOutcome>("Outcome").HasColumnType("integer");
+            entity.Property<Guid>("RecordId");
+            entity.Property<DateTimeOffset>("StartedAt").HasColumnType("timestamp with time zone");
+            entity.HasKey("Id");
+            entity.HasIndex("BatchId", "StartedAt");
+            entity.HasIndex("InstitutionId");
+            entity.HasIndex("RecordId", "AttemptNumber").IsUnique();
+            entity.ToTable("ImportAttempts", table =>
+            {
+                table.HasCheckConstraint("CK_ImportAttempts_AttemptNumber", "\"AttemptNumber\" BETWEEN 1 AND 3");
+                table.HasCheckConstraint("CK_ImportAttempts_Outcome", "\"Outcome\" BETWEEN 1 AND 5");
+            });
+        });
+
         modelBuilder.Entity<MinistryAuthority>()
             .HasOne<MinistryAuthority>().WithMany()
             .HasForeignKey("MergedIntoId")
@@ -803,6 +912,46 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             .OnDelete(DeleteBehavior.Restrict).IsRequired();
 
         modelBuilder.Entity<ConnectorAuditEvent>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("InstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<ImportBatch>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("InstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<ImportRecord>()
+            .HasOne<ImportBatch>().WithMany()
+            .HasForeignKey("BatchId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<ImportRecord>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("InstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<ImportedRecord>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("InstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<ImportedRecord>()
+            .HasOne<ImportBatch>().WithMany()
+            .HasForeignKey("LastBatchId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<ImportAttempt>()
+            .HasOne<ImportBatch>().WithMany()
+            .HasForeignKey("BatchId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<ImportAttempt>()
+            .HasOne<ImportRecord>().WithMany()
+            .HasForeignKey("RecordId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<ImportAttempt>()
             .HasOne<EducationalInstitution>().WithMany()
             .HasForeignKey("InstitutionId")
             .OnDelete(DeleteBehavior.Restrict).IsRequired();
