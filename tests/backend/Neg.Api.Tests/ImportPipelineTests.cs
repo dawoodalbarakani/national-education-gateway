@@ -131,6 +131,8 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
         var rejectedSecret = await service.CreateBatchAsync(actor, seed.InstitutionId, secretPayload, "neg020-secret");
         Assert.Equal(ImportBatchStatus.Rejected, rejectedSecret.Data!.Batch.Status);
         Assert.Equal("payload_contains_secret_or_duplicate_property", rejectedSecret.Data.Records[0].LastErrorCode);
+        Assert.Equal("{}", rejectedSecret.Data.Records[0].Payload.GetRawText());
+        Assert.DoesNotContain("secret", rejectedSecret.Data.Records[0].Payload.GetRawText(), StringComparison.OrdinalIgnoreCase);
 
         var learnerPii = new CreateImportBatchRequest(
             "sis-alpha", "learner.enrollment", "1.0", 4, ImportMode.CreateOnly,
