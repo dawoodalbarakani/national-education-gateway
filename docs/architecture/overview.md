@@ -57,3 +57,8 @@ Ministry authorities and educational institutions follow a governed lifecycle (d
 ## Federation boundary
 
 The country deployment exposes a versioned Federation Hub boundary for explicitly authorized institution-to-institution exchanges. Each federation partner is a machine identity bound to its destination institution; every payload must pass a current owner-approved data-sharing policy and a strict versioned payload contract. Federation exchange records and audit events are protected by source/destination RLS. The hub does not introduce a shared cross-country database or global institution directory. See [Federation Hub security and API contracts](../security/federation-hub.md) and [OpenAPI contract v1](../openapi/federation-v1.yaml).
+
+
+## Institution integration connectors
+
+Institution integrations are registered as institution-owned connectors with a governed lifecycle (Draft, Configured, Enabled, Disabled, Retired). Connector configuration contains no secret values; credentials are represented only by external secret-manager references. Health reports gate activation and unhealthy reports automatically disable enabled connectors. Connector state, health, and audit data are tenant-isolated by PostgreSQL RLS. See [connector lifecycle security](../security/integration-connectors.md) and [connector API contract v1](../openapi/connectors-v1.yaml).
