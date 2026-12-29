@@ -411,6 +411,13 @@ public sealed partial class ConnectorService(
         {
             return element.EnumerateArray().All(HasSafeConfiguration);
         }
+        else if (element.ValueKind == JsonValueKind.String)
+        {
+            var value = element.GetString() ?? string.Empty;
+            if (CredentialLiteralRegex().IsMatch(value)) return false;
+            if (Uri.TryCreate(value, UriKind.Absolute, out var uri)
+                && !string.IsNullOrEmpty(uri.UserInfo)) return false;
+        }
         return true;
     }
 
