@@ -1,0 +1,228 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Neg.Api.Authorization;
+using Neg.Api.Identity;
+using Neg.Api.Persistence;
+using Npgsql;
+
+namespace Neg.Api.Tests;
+
+[Collection("PostgreSQL integration")]
+public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFactory>
+{
+    private static readonly string[] TenantTables =
+    [
+        "InstitutionMemberships",
+        "InstitutionMembershipLifecycleEvents",
+        "InstitutionRoles",
+        "MembershipRoles",
+        "RolePermissions",
+        "AuthorizationDecisionAudits"
+    ];
+
+    private readonly NegApiFactory _factory;
+
+    public InstitutionRowLevelSecurityTests(NegApiFactory factory) => _factory = factory;
+
+    [Fact]
+    public async Task Runtime_role_is_forced_through_RLS_and_cannot_read_or_write_another_tenant()
+    {
+        await EnsureDatabaseAsync();
+        await ProvisionRuntimeRoleAsync();
+        var connectionString = Environment.GetEnvironmentVariable("NEG_RLS_TEST_DATABASE");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString),
+            "NEG_RLS_TEST_DATABASE must point to a non-superuser, non-BYPASSRLS runtime role.");
+
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        await SeedTenantRowsAsync(tenantA, tenantB, userId);
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        await using (var roleCommand = new NpgsqlCommand(
+            "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user", connection))
+        {
+            Assert.False((bool)(await roleCommand.ExecuteScalarAsync())!);
+        }
+
+        foreach (var table in TenantTables)
+        {
+            await using var policyCommand = new NpgsqlCommand(
+                "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class " +
+                "WHERE relname = @table AND relnamespace = 'public'::regnamespace", connection);
+            policyCommand.Parameters.AddWithValue("table", table);
+            Assert.True((bool)(await policyCommand.ExecuteScalarAsync())!, $"{table} must ENABLE and FORCE RLS.");
+
+            await using var definitionCommand = new NpgsqlCommand(
+                "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
+                "AND tablename = @table AND policyname = 'institution_tenant_isolation'", connection);
+            definitionCommand.Parameters.AddWithValue("table", table);
+            Assert.Equal(1L, (long)(await definitionCommand.ExecuteScalarAsync())!);
+        }
+
+        await using (var transaction = await connection.BeginTransactionAsync())
+        {
+            await SetTenantAsync(connection, transaction, tenantA);
+            foreach (var table in TenantTables)
+            {
+                var count = await CountRowsAsync(connection, transaction, table);
+                Assert.Equal(1L, count);
+            }
+
+            await using var crossTenant = new NpgsqlCommand(
+                "SELECT COUNT(*) FROM \"InstitutionMemberships\" WHERE \"InstitutionId\" = @tenant",
+                connection, transaction);
+            crossTenant.Parameters.AddWithValue("tenant", tenantB);
+            Assert.Equal(0L, (long)(await crossTenant.ExecuteScalarAsync())!);
+            await transaction.CommitAsync();
+        }
+
+        await using (var noTenantContext = new NpgsqlCommand(
+            "SELECT COUNT(*) FROM \"InstitutionMemberships\"", connection))
+        {
+            Assert.Equal(0L, (long)(await noTenantContext.ExecuteScalarAsync())!);
+        }
+
+        await using (var transaction = await connection.BeginTransactionAsync())
+        {
+            await SetTenantAsync(connection, transaction, tenantA);
+            await using var writeOtherTenant = new NpgsqlCommand(
+                "INSERT INTO \"InstitutionRoles\" (\"Id\", \"InstitutionId\", \"Key\", \"Name\", \"IsSystemRole\", \"CreatedAt\") " +
+                "VALUES (@id, @tenant, 'forbidden-cross-tenant', 'Forbidden', FALSE, now())",
+                connection, transaction);
+            writeOtherTenant.Parameters.AddWithValue("id", Guid.NewGuid());
+            writeOtherTenant.Parameters.AddWithValue("tenant", tenantB);
+            var exception = await Assert.ThrowsAsync<PostgresException>(() => writeOtherTenant.ExecuteNonQueryAsync());
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, exception.SqlState);
+            await transaction.RollbackAsync();
+        }
+    }
+
+    private async Task SeedTenantRowsAsync(Guid tenantA, Guid tenantB, Guid userId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
+        var now = DateTimeOffset.UtcNow;
+        var user = new NegUser
+        {
+            Id = userId,
+            UserName = $"rls-user-{Guid.NewGuid():N}",
+            NormalizedUserName = $"RLS-USER-{Guid.NewGuid():N}",
+            CreatedAt = now
+        };
+        database.Users.Add(user);
+
+        foreach (var tenantId in new[] { tenantA, tenantB })
+        {
+            var membershipId = Guid.NewGuid();
+            var roleId = Guid.NewGuid();
+            database.InstitutionMemberships.Add(new InstitutionMembership
+            {
+                Id = membershipId,
+                UserId = userId,
+                InstitutionId = tenantId,
+                Status = InstitutionMembershipStatus.Active,
+                ClearanceLevel = 2,
+                ValidFrom = now.AddMinutes(-1),
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            database.InstitutionMembershipLifecycleEvents.Add(new InstitutionMembershipLifecycleEvent
+            {
+                Id = Guid.NewGuid(),
+                MembershipId = membershipId,
+                InstitutionId = tenantId,
+                ActorUserId = userId,
+                NewStatus = InstitutionMembershipStatus.Active,
+                EventType = "created",
+                ReasonCode = "rls_test",
+                OccurredAt = now
+            });
+            database.InstitutionRoles.Add(new InstitutionRole
+            {
+                Id = roleId,
+                InstitutionId = tenantId,
+                Key = "rls-test-role",
+                Name = "RLS Test Role",
+                CreatedAt = now
+            });
+            database.MembershipRoles.Add(new MembershipRole
+            {
+                MembershipId = membershipId,
+                RoleId = roleId,
+                InstitutionId = tenantId
+            });
+            database.RolePermissions.Add(new RolePermission
+            {
+                RoleId = roleId,
+                InstitutionId = tenantId,
+                Permission = "documents:read:any"
+            });
+            database.AuthorizationDecisionAudits.Add(new AuthorizationDecisionAudit
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                InstitutionId = tenantId,
+                ResourceType = "documents",
+                Action = "read",
+                Allowed = true,
+                ReasonCode = "rls_test",
+                EvaluatedAt = now
+            });
+        }
+
+        await database.SaveChangesAsync();
+    }
+
+    private static async Task SetTenantAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid tenantId)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT set_config('neg.tenant_id', @tenant, true)", connection, transaction);
+        command.Parameters.AddWithValue("tenant", tenantId.ToString("D"));
+        await command.ExecuteScalarAsync();
+    }
+
+    private static async Task<long> CountRowsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string table)
+    {
+        await using var command = new NpgsqlCommand($"SELECT COUNT(*) FROM \"{table}\"", connection, transaction);
+        return (long)(await command.ExecuteScalarAsync())!;
+    }
+
+    private async Task ProvisionRuntimeRoleAsync()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
+        await database.Database.ExecuteSqlRawAsync("""
+            DO $neg$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'neg_runtime') THEN
+                    CREATE ROLE neg_runtime LOGIN PASSWORD 'neg_runtime_test'
+                        NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+                ELSE
+                    ALTER ROLE neg_runtime WITH LOGIN PASSWORD 'neg_runtime_test'
+                        NOSUPERUSER NOBYPASSRLS;
+                END IF;
+            END
+            $neg$;
+            GRANT CONNECT ON DATABASE neg_test TO neg_runtime;
+            GRANT USAGE ON SCHEMA public TO neg_runtime;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO neg_runtime;
+            GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO neg_runtime;
+            """);
+    }
+
+    private async Task EnsureDatabaseAsync()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
+        await database.Database.MigrateAsync();
+    }
+}

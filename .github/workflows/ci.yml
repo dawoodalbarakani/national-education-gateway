@@ -33,6 +33,7 @@ jobs:
           --health-retries 5
     env:
       NEG_TEST_DATABASE: Host=localhost;Port=5432;Database=neg_test;Username=postgres;Password=postgres
+      NEG_RLS_TEST_DATABASE: Host=localhost;Port=5432;Database=neg_test;Username=neg_runtime;Password=neg_runtime_test
       NEG_DATABASE: Host=localhost;Port=5432;Database=neg_test;Username=postgres;Password=postgres
       ConnectionStrings__NegDatabase: Host=localhost;Port=5432;Database=neg_test;Username=postgres;Password=postgres
     steps:
