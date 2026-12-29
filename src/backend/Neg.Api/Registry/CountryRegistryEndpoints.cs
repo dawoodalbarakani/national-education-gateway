@@ -56,7 +56,7 @@ public static partial class CountryRegistryEndpoints
                 CountryCode = code,
                 CountryName = name,
                 TimeZoneId = timeZone,
-                Status = RegistryStatus.Active,
+                Status = RegistryStatus.Draft,
                 CreatedAt = now,
                 UpdatedAt = now,
                 Version = Guid.NewGuid()
@@ -134,7 +134,7 @@ public static partial class CountryRegistryEndpoints
                 RecordId = ministry.Id.ToString("D"),
                 Action = "created",
                 ActorUserId = actorId.Value,
-                NewStatus = RegistryStatus.Active,
+                NewStatus = RegistryStatus.Draft,
                 ReasonCode = "ministry_authority_created",
                 CorrelationId = Limit(httpContext.TraceIdentifier, 64),
                 OccurredAt = now
