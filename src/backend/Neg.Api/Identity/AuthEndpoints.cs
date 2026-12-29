@@ -61,20 +61,39 @@ public static partial class AuthEndpoints
 
         group.MapPost("/login", async (
             LoginRequest request,
-            SignInManager<NegUser> signInManager) =>
+            SignInManager<NegUser> signInManager,
+            UserManager<NegUser> userManager,
+            IConfiguration configuration) =>
         {
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
             {
                 return (IResult)Results.Unauthorized();
             }
 
+            var user = await userManager.FindByNameAsync(request.Username.Trim());
+            if (user is null) return (IResult)Results.Unauthorized();
+
+            var privilegedRoles = configuration.GetSection("Identity:PrivilegedRoles").Get<string[]>()
+                ?? ["PlatformAdministrator", "CountryAdministrator", "InstitutionAdministrator"];
+            var userRoles = await userManager.GetRolesAsync(user);
+            var privileged = userRoles.Intersect(privilegedRoles, StringComparer.OrdinalIgnoreCase).Any();
+
             var result = await signInManager.PasswordSignInAsync(
-                request.Username.Trim(),
+                user,
                 request.Password,
                 isPersistent: false,
                 lockoutOnFailure: true);
 
-            return result.Succeeded ? (IResult)Results.NoContent() : Results.Unauthorized();
+            if (result.RequiresTwoFactor)
+                return Results.Accepted(value: new { requiresTwoFactor = true });
+
+            if (!result.Succeeded)
+                return Results.Unauthorized();
+
+            if (privileged && !await userManager.GetTwoFactorEnabledAsync(user))
+                return Results.Accepted(value: new { requiresMfaEnrollment = true });
+
+            return Results.NoContent();
         })
         .WithName("LoginWithUsername");
 
