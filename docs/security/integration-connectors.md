@@ -52,6 +52,7 @@ All mutations are audited. State changes require a reason. Audit reasons and hea
 - PUT `/api/v1/institutions/{institutionId}/connectors/{connectorId}/configuration`
 - POST `/api/v1/institutions/{institutionId}/connectors/{connectorId}/health-checks`
 - GET `/api/v1/institutions/{institutionId}/connectors/{connectorId}/health-checks`
+- GET `/api/v1/institutions/{institutionId}/connectors/{connectorId}/audit-events`
 - POST `/api/v1/institutions/{institutionId}/connectors/{connectorId}/enable`
 - POST `/api/v1/institutions/{institutionId}/connectors/{connectorId}/disable`
 - POST `/api/v1/institutions/{institutionId}/connectors/{connectorId}/retire`
