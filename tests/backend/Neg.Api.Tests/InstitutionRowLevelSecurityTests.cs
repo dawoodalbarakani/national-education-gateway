@@ -5,6 +5,7 @@ using Neg.Api.Identity;
 using Neg.Api.Persistence;
 using Neg.Api.Registry;
 using Neg.Api.Federation;
+using Neg.Api.Connectors;
 using Npgsql;
 
 namespace Neg.Api.Tests;
@@ -24,7 +25,10 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
         "DataSharingRequests",
         "DataSharingAuditEvents",
         "FederationExchangeRecords",
-        "FederationExchangeAuditEvents"
+        "FederationExchangeAuditEvents",
+        "IntegrationConnectors",
+        "ConnectorHealthEvents",
+        "ConnectorAuditEvents"
     ];
 
     private readonly NegApiFactory _factory;
@@ -64,24 +68,37 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
 
             var selectPolicy = table.StartsWith("Federation", StringComparison.Ordinal)
                 ? "federation_tenant_select"
-                : "institution_tenant_isolation";
+                : table.StartsWith("Connector", StringComparison.Ordinal) || table == "IntegrationConnectors"
+                    ? "connector_tenant_select"
+                    : "institution_tenant_isolation";
             await using var definitionCommand = new NpgsqlCommand(
                 "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
                 "AND tablename = @table AND policyname = @policy", connection);
             definitionCommand.Parameters.AddWithValue("table", table);
             definitionCommand.Parameters.AddWithValue("policy", selectPolicy);
             Assert.Equal(1L, (long)(await definitionCommand.ExecuteScalarAsync())!);
-            if (table is "DataSharingAuditEvents" or "FederationExchangeRecords" or "FederationExchangeAuditEvents")
+            if (table is "DataSharingAuditEvents" or "FederationExchangeRecords" or "FederationExchangeAuditEvents"
+                or "IntegrationConnectors" or "ConnectorHealthEvents" or "ConnectorAuditEvents")
             {
                 var insertPolicy = table.StartsWith("Federation", StringComparison.Ordinal)
                     ? "federation_tenant_insert"
-                    : "institution_tenant_insert";
+                    : table.StartsWith("Connector", StringComparison.Ordinal) || table == "IntegrationConnectors"
+                        ? "connector_tenant_insert"
+                        : "institution_tenant_insert";
                 await using var insertPolicyCommand = new NpgsqlCommand(
                     "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
                     "AND tablename = @table AND policyname = @policy", connection);
                 insertPolicyCommand.Parameters.AddWithValue("table", table);
                 insertPolicyCommand.Parameters.AddWithValue("policy", insertPolicy);
                 Assert.Equal(1L, (long)(await insertPolicyCommand.ExecuteScalarAsync())!);
+            }
+            if (table == "IntegrationConnectors")
+            {
+                await using var updatePolicyCommand = new NpgsqlCommand(
+                    "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
+                    "AND tablename = @table AND policyname = 'connector_tenant_update'", connection);
+                updatePolicyCommand.Parameters.AddWithValue("table", table);
+                Assert.Equal(1L, (long)(await updatePolicyCommand.ExecuteScalarAsync())!);
             }
 
         }
@@ -369,6 +386,50 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
             ReasonCode = "rls_test",
             OccurredAt = now
         });
+
+        foreach (var tenantId in new[] { tenantA, tenantB })
+        {
+            var connectorId = Guid.NewGuid();
+            database.IntegrationConnectors.Add(new IntegrationConnector
+            {
+                Id = connectorId,
+                InstitutionId = tenantId,
+                Key = "RLS_CONNECTOR",
+                DisplayName = "RLS Connector",
+                Type = ConnectorType.StudentInformationSystem,
+                Provider = "test-adapter",
+                ContractVersion = "1.0",
+                ProviderVersion = "1.0.0",
+                ConfigurationJson = "{}",
+                Status = ConnectorStatus.Configured,
+                CreatedByUserId = userId,
+                UpdatedByUserId = userId,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Version = Guid.NewGuid()
+            });
+            database.ConnectorHealthEvents.Add(new ConnectorHealthEvent
+            {
+                Id = Guid.NewGuid(),
+                ConnectorId = connectorId,
+                InstitutionId = tenantId,
+                Status = ConnectorHealthStatus.Healthy,
+                LatencyMs = 42,
+                ReasonCode = "rls_test",
+                CheckedByUserId = userId,
+                CheckedAt = now
+            });
+            database.ConnectorAuditEvents.Add(new ConnectorAuditEvent
+            {
+                Id = Guid.NewGuid(),
+                ConnectorId = connectorId,
+                InstitutionId = tenantId,
+                ActorUserId = userId,
+                Action = "created",
+                ReasonCode = "rls_test",
+                OccurredAt = now
+            });
+        }
 
         await database.SaveChangesAsync();
     }
