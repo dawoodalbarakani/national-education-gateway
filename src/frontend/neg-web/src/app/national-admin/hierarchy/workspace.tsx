@@ -192,7 +192,7 @@ export default function AdministrativeHierarchyWorkspace() {
           <label>المفتاح الثابت<input required minLength={2} maxLength={48} pattern="[A-Za-z][A-Za-z0-9_]+" value={typeForm.key} onChange={(event) => setTypeForm({ ...typeForm, key: event.target.value })} placeholder="GOVERNORATE" /></label>
           <label>اسم المستوى<input required maxLength={120} value={typeForm.name} onChange={(event) => setTypeForm({ ...typeForm, name: event.target.value })} placeholder="المحافظة" /></label>
           <label>ترتيب المستوى<input required type="number" min="1" max="16" value={typeForm.levelOrder} onChange={(event) => setTypeForm({ ...typeForm, levelOrder: event.target.value, parentTypeId: "" })} /></label>
-          <label>نوع المستوى الأب<select value={typeForm.parentTypeId} onChange={(event) => setTypeForm({ ...typeForm, parentTypeId: event.target.value })} disabled={Number(typeForm.levelOrder) === 1}><option value="">بدون (مستوى جذري)</option>{data.types.filter((item) => item.levelOrder === Number(typeForm.levelOrder) - 1).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label>نوع المستوى الأب<select required={Number(typeForm.levelOrder) > 1} value={typeForm.parentTypeId} onChange={(event) => setTypeForm({ ...typeForm, parentTypeId: event.target.value })} disabled={Number(typeForm.levelOrder) === 1}><option value="">بدون (مستوى جذري)</option>{data.types.filter((item) => item.levelOrder === Number(typeForm.levelOrder) - 1).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <button className={styles.primary} type="submit" disabled={busy || (Number(typeForm.levelOrder) > 1 && !typeForm.parentTypeId)}>{busy ? "جارٍ الحفظ..." : "إنشاء المستوى"}</button>
         </form>
       </section>
@@ -233,7 +233,7 @@ export default function AdministrativeHierarchyWorkspace() {
           {moveType?.parentTypeId && <label>الوحدة الأب الجديدة<select required value={moveForm.parentId} onChange={(event) => setMoveForm({ ...moveForm, parentId: event.target.value })}><option value="">اختر الوحدة الأب الجديدة</option>{moveParents.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} ({unit.code})</option>)}</select></label>}
           {moveType && !moveType.parentTypeId && <p className={styles.muted}>هذه وحدة جذرية ولا تقبل وحدة أب.</p>}
           <label className={styles.wide}>سبب النقل (إلزامي)<textarea required maxLength={256} value={moveForm.reason} onChange={(event) => setMoveForm({ ...moveForm, reason: event.target.value })} /></label>
-          <button className={styles.primary} type="submit" disabled={busy || !moveForm.unitId || !moveForm.reason.trim() || (!!moveType?.parentTypeId && !moveForm.parentId)}>{busy ? "جارٍ النقل..." : "تنفيذ النقل وتسجيل التدقيق"}</button>
+          <button className={styles.primary} type="submit" disabled={busy || !moveForm.unitId || !moveType?.parentTypeId || !moveForm.reason.trim() || !moveForm.parentId}>{busy ? "جارٍ النقل..." : "تنفيذ النقل وتسجيل التدقيق"}</button>
         </form>
       </section>
       <footer className={styles.footer}>بوابة التعليم الوطنية · إدارة وطنية مستقلة · التغييرات تسجل في سجل التدقيق</footer>
