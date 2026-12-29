@@ -404,15 +404,14 @@ public sealed class InstitutionMembershipTests : IClassFixture<NegApiFactory>
             InstitutionId = institutionId
         });
 
-        var permissions = grantManagementPermissions
-            ? new[]
-            {
+        string[] permissions = grantManagementPermissions
+            ? [
                 "memberships:create:any",
                 "memberships:read:any",
                 "memberships:activate:any",
                 "memberships:suspend:any",
                 "memberships:revoke:any"
-            }
+            ]
             : ["memberships:read:any"];
 
         foreach (var permission in permissions)
