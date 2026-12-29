@@ -71,6 +71,20 @@ public sealed class CountryRegistryTests : IClassFixture<NegApiFactory>
         using var ministryPayload = System.Text.Json.JsonDocument.Parse(await ministry.Content.ReadAsStringAsync());
         var ministryId = ministryPayload.RootElement.GetProperty("id").GetGuid();
 
+        var ministryList = await client.GetAsync("/api/v1/registry/ministries?status=Draft");
+        Assert.Equal(HttpStatusCode.OK, ministryList.StatusCode);
+        using var ministryListPayload = System.Text.Json.JsonDocument.Parse(await ministryList.Content.ReadAsStringAsync());
+        Assert.Contains(ministryListPayload.RootElement.EnumerateArray(), item =>
+            item.GetProperty("id").GetGuid() == ministryId);
+
+        var ministryDetail = await client.GetAsync($"/api/v1/registry/ministries/{ministryId}");
+        Assert.Equal(HttpStatusCode.OK, ministryDetail.StatusCode);
+
+        var invalidReason = await client.PostAsJsonAsync(
+            $"/api/v1/registry/lifecycle/ministries/{ministryId}",
+            new { action = "submit", reason = " " });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidReason.StatusCode);
+
         var submitted = await client.PostAsJsonAsync(
             $"/api/v1/registry/lifecycle/ministries/{ministryId}",
             new { action = "submit", reason = "Submit new authority for approval" });
