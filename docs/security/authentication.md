@@ -66,6 +66,35 @@ The configured scopes are limited to `openid` and `profile`; email is neither re
 
 The login callback returns 204 when the external identity is linked, 409 when it is not linked, and 423 when the local account is locked. The link callback returns 204 on success or 409 when the external identity is already linked. Provider errors return a generic 401 response; implementation details are not exposed.
 
+## Multi-factor authentication
+
+Authenticator-app TOTP is supported through the standard ASP.NET Core Identity authenticator provider. The API exposes:
+
+- `GET /api/v1/auth/2fa/status` — current enrollment and recovery-code status.
+- `POST /api/v1/auth/2fa/authenticator-key` — creates or returns the enrollment secret and an `otpauth://` URI. Display the secret only to the authenticated account owner.
+- `POST /api/v1/auth/2fa/enable` — verifies a current six-digit TOTP, enables MFA, and returns ten one-time recovery codes.
+- `POST /api/v1/auth/2fa/disable` — disables MFA for non-privileged users after a valid TOTP. Privileged roles cannot disable MFA through this endpoint.
+- `POST /api/v1/auth/2fa/recovery-codes` — rotates recovery codes after a valid TOTP; previous codes are invalidated.
+- `POST /api/v1/auth/login/2fa` — completes a pending authenticator or recovery-code challenge.
+
+Privileged roles are configured by `Identity:PrivilegedRoles` (default: `PlatformAdministrator`, `CountryAdministrator`, and `InstitutionAdministrator`). A privileged account may authenticate to establish a restricted enrollment session, but all other protected API routes are denied until MFA is enabled. The restriction is enforced in the server pipeline, not by the client.
+
+Recovery codes are shown only once. Store them outside the application and never include them in support tickets or logs. The API does not require email for MFA enrollment or recovery.
+
+## Administrative sessions and revocation
+
+- Standard sessions have an eight-hour absolute cookie lifetime with sliding renewal.
+- Privileged sessions have a configurable shorter lifetime through `Identity:AdministrativeSessionMinutes` (default 30 minutes; accepted range 5–120 minutes).
+- Identity security stamps are validated on every authenticated request. `POST /api/v1/auth/sessions/revoke-all` rotates the user's security stamp and signs out the current session; other sessions fail validation on their next request.
+- Password and MFA challenges are required again after session revocation. MFA challenge cookies are not persistent and do not remember the browser.
+
+## Operational configuration
+
+- `Identity:AuthenticatorIssuer` controls the issuer label in authenticator applications.
+- `Identity:PrivilegedRoles` defines the role names subject to mandatory MFA.
+- `Identity:AdministrativeSessionMinutes` controls privileged session lifetime.
+- The standard Identity schema already stores the authenticator key, enabled flag, and hashed recovery codes; this feature does not add plaintext secret or recovery-code columns.
+
 ## Boundaries
 
-MFA enrollment and recovery, privileged account provisioning, and provider-initiated single logout remain separate delivery issues. Institutional membership administration is described in [the membership lifecycle guide](institutional-memberships.md). The identity user record is not itself an institutional authorization grant.
+Privileged account provisioning and provider-initiated single logout remain separate delivery issues. Institutional membership administration is described in [the membership lifecycle guide](institutional-memberships.md). The identity user record is not itself an institutional authorization grant.
