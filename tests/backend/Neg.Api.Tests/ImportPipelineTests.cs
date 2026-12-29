@@ -141,6 +141,7 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
         var rejectedLearner = await service.CreateBatchAsync(actor, seed.InstitutionId, learnerPii, "neg020-pii");
         Assert.Equal(ImportBatchStatus.Rejected, rejectedLearner.Data!.Batch.Status);
         Assert.Equal("learner_enrollment_schema_invalid", rejectedLearner.Data.Records[0].LastErrorCode);
+        Assert.Equal("{}", rejectedLearner.Data.Records[0].Payload.GetRawText());
 
         var retryBatch = await CreateBatchAsync(service, actor, seed.InstitutionId,
             "import-idempotency-0013", ImportMode.CreateOnly,
