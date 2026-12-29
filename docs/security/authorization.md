@@ -58,3 +58,8 @@ Stable reason codes currently include `unauthenticated`, `invalid_authorization_
 - Do not expose a client API that accepts arbitrary permission grants or trusted resource attributes.
 - Review authorization audit retention and access policy under the country deployment's data-governance rules.
 - Membership lifecycle and scoped administration are documented in [institutional memberships](institutional-memberships.md). Canonical institution registry foreign keys and administrative role-management endpoints remain in their dedicated issues.
+
+
+## Tenant context propagation
+
+Institution-scoped HTTP requests also pass through the [trusted tenant-context boundary](tenant-context-isolation.md): the authenticated user's active membership binds a request-scoped institution context; route/header spoofing cannot override it, and tenant-scoped persistence writes fail closed when the context is absent or mismatched.
