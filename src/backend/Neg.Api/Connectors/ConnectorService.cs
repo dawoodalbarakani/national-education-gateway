@@ -219,7 +219,14 @@ public sealed partial class ConnectorService(
                 "Connector automatically disabled after an unhealthy health report.", correlationId, now);
         }
 
-        await database.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Failure<ConnectorHealthDto>(409, "connector_record_changed");
+        }
         return Success(ToHealthDto(health), 201);
     }
 
