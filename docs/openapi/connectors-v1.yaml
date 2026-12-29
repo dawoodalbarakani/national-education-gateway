@@ -178,7 +178,7 @@ paths:
         '200':
           description: Connector enabled.
         '409':
-          description: Requires Configured or Disabled state and a Healthy report no older than 15 minutes.
+          description: Requires Configured or Disabled state and a Healthy report no older than 15 minutes and newer than the latest configuration or lifecycle update.
   /api/v1/institutions/{institutionId}/connectors/{connectorId}/disable:
     post:
       operationId: disableIntegrationConnector
