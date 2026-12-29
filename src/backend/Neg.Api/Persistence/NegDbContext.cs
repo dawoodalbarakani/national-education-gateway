@@ -7,6 +7,7 @@ using Neg.Api.Authorization;
 using Neg.Api.Registry;
 using Neg.Api.Federation;
 using Neg.Api.Connectors;
+using Neg.Api.Imports;
 
 namespace Neg.Api.Persistence;
 
@@ -55,7 +56,8 @@ public sealed class NegDbContext(
         or MembershipRole or RolePermission or AuthorizationDecisionAudit
         or InstitutionDataSharingPolicy or DataSharingRequest or DataSharingAuditEvent
         or FederationExchangeRecord or FederationExchangeAuditEvent
-        or IntegrationConnector or ConnectorHealthEvent or ConnectorAuditEvent;
+        or IntegrationConnector or ConnectorHealthEvent or ConnectorAuditEvent
+        or ImportBatch or ImportRecord or ImportedRecord or ImportAttempt;
 
     private static bool IsWithinTenant(object entity, Guid tenantId) => entity switch
     {
@@ -73,6 +75,10 @@ public sealed class NegDbContext(
         IntegrationConnector value => value.InstitutionId == tenantId,
         ConnectorHealthEvent value => value.InstitutionId == tenantId,
         ConnectorAuditEvent value => value.InstitutionId == tenantId,
+        ImportBatch value => value.InstitutionId == tenantId,
+        ImportRecord value => value.InstitutionId == tenantId,
+        ImportedRecord value => value.InstitutionId == tenantId,
+        ImportAttempt value => value.InstitutionId == tenantId,
         _ => false
     };
 
@@ -99,6 +105,10 @@ public sealed class NegDbContext(
     public DbSet<IntegrationConnector> IntegrationConnectors => Set<IntegrationConnector>();
     public DbSet<ConnectorHealthEvent> ConnectorHealthEvents => Set<ConnectorHealthEvent>();
     public DbSet<ConnectorAuditEvent> ConnectorAuditEvents => Set<ConnectorAuditEvent>();
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<ImportRecord> ImportRecords => Set<ImportRecord>();
+    public DbSet<ImportedRecord> ImportedRecords => Set<ImportedRecord>();
+    public DbSet<ImportAttempt> ImportAttempts => Set<ImportAttempt>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -603,6 +613,107 @@ public sealed class NegDbContext(
                 .HasForeignKey(entry => entry.InstitutionId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(entry => new { entry.InstitutionId, entry.ConnectorId, entry.OccurredAt });
             entity.ToTable("ConnectorAuditEvents");
+        });
+
+        builder.Entity<ImportBatch>(entity =>
+        {
+            entity.HasKey(batch => batch.Id);
+            entity.Property(batch => batch.SourceSystem).HasMaxLength(64).IsRequired();
+            entity.Property(batch => batch.DataDomain).HasMaxLength(64).IsRequired();
+            entity.Property(batch => batch.SchemaVersion).HasMaxLength(16).IsRequired();
+            entity.Property(batch => batch.Classification).IsRequired();
+            entity.Property(batch => batch.Mode).IsRequired();
+            entity.Property(batch => batch.IdempotencyKey).HasMaxLength(128).IsRequired();
+            entity.Property(batch => batch.RequestHash).HasMaxLength(64).IsRequired();
+            entity.Property(batch => batch.Status).IsRequired();
+            entity.Property(batch => batch.CorrelationId).HasMaxLength(64);
+            entity.Property(batch => batch.CreatedAt).IsRequired();
+            entity.Property(batch => batch.UpdatedAt).IsRequired();
+            entity.Property(batch => batch.Version).IsConcurrencyToken();
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(batch => batch.InstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(batch => new
+                { batch.InstitutionId, batch.SourceSystem, batch.DataDomain, batch.IdempotencyKey }).IsUnique();
+            entity.HasIndex(batch => new { batch.InstitutionId, batch.CreatedAt });
+            entity.ToTable("ImportBatches", table =>
+            {
+                table.HasCheckConstraint("CK_ImportBatches_Classification", "\"Classification\" BETWEEN 1 AND 4");
+                table.HasCheckConstraint("CK_ImportBatches_Mode", "\"Mode\" BETWEEN 1 AND 2");
+                table.HasCheckConstraint("CK_ImportBatches_Status", "\"Status\" BETWEEN 1 AND 6");
+                table.HasCheckConstraint("CK_ImportBatches_TotalRows", "\"TotalRows\" BETWEEN 1 AND 5000");
+            });
+        });
+
+        builder.Entity<ImportRecord>(entity =>
+        {
+            entity.HasKey(record => record.Id);
+            entity.Property(record => record.RecordKey).HasMaxLength(128).IsRequired();
+            entity.Property(record => record.PayloadHash).HasMaxLength(64).IsRequired();
+            entity.Property(record => record.PayloadJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(record => record.ValidationErrorsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(record => record.Status).IsRequired();
+            entity.Property(record => record.LastErrorCode).HasMaxLength(64);
+            entity.Property(record => record.CreatedAt).IsRequired();
+            entity.Property(record => record.UpdatedAt).IsRequired();
+            entity.Property(record => record.Version).IsConcurrencyToken();
+            entity.HasOne<ImportBatch>().WithMany()
+                .HasForeignKey(record => record.BatchId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(record => record.InstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(record => new { record.BatchId, record.RowNumber }).IsUnique();
+            entity.HasIndex(record => new { record.BatchId, record.Status });
+            entity.ToTable("ImportRecords", table =>
+            {
+                table.HasCheckConstraint("CK_ImportRecords_AttemptCount", "\"AttemptCount\" BETWEEN 0 AND 3");
+                table.HasCheckConstraint("CK_ImportRecords_RowNumber", "\"RowNumber\" BETWEEN 1 AND 5000");
+                table.HasCheckConstraint("CK_ImportRecords_Status", "\"Status\" BETWEEN 1 AND 8");
+            });
+        });
+
+        builder.Entity<ImportedRecord>(entity =>
+        {
+            entity.HasKey(record => record.Id);
+            entity.Property(record => record.DataDomain).HasMaxLength(64).IsRequired();
+            entity.Property(record => record.Classification).IsRequired();
+            entity.Property(record => record.RecordKey).HasMaxLength(128).IsRequired();
+            entity.Property(record => record.PayloadHash).HasMaxLength(64).IsRequired();
+            entity.Property(record => record.PayloadJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(record => record.SourceSystem).HasMaxLength(64).IsRequired();
+            entity.Property(record => record.ImportedAt).IsRequired();
+            entity.Property(record => record.UpdatedAt).IsRequired();
+            entity.Property(record => record.Version).IsConcurrencyToken();
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(record => record.InstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ImportBatch>().WithMany()
+                .HasForeignKey(record => record.LastBatchId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(record => new { record.InstitutionId, record.DataDomain, record.RecordKey }).IsUnique();
+            entity.ToTable("ImportedRecords", table =>
+                table.HasCheckConstraint("CK_ImportedRecords_Classification", "\"Classification\" BETWEEN 1 AND 4"));
+        });
+
+        builder.Entity<ImportAttempt>(entity =>
+        {
+            entity.HasKey(attempt => attempt.Id);
+            entity.Property(attempt => attempt.ActorUserId).IsRequired();
+            entity.Property(attempt => attempt.Outcome).IsRequired();
+            entity.Property(attempt => attempt.ErrorCode).HasMaxLength(64);
+            entity.Property(attempt => attempt.Message).HasMaxLength(256);
+            entity.Property(attempt => attempt.CorrelationId).HasMaxLength(64);
+            entity.Property(attempt => attempt.StartedAt).IsRequired();
+            entity.Property(attempt => attempt.CompletedAt).IsRequired();
+            entity.HasOne<ImportBatch>().WithMany()
+                .HasForeignKey(attempt => attempt.BatchId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ImportRecord>().WithMany()
+                .HasForeignKey(attempt => attempt.RecordId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(attempt => attempt.InstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(attempt => new { attempt.RecordId, attempt.AttemptNumber }).IsUnique();
+            entity.HasIndex(attempt => new { attempt.BatchId, attempt.StartedAt });
+            entity.ToTable("ImportAttempts", table =>
+            {
+                table.HasCheckConstraint("CK_ImportAttempts_AttemptNumber", "\"AttemptNumber\" BETWEEN 1 AND 3");
+                table.HasCheckConstraint("CK_ImportAttempts_Outcome", "\"Outcome\" BETWEEN 1 AND 5");
+            });
         });
     }
 }
