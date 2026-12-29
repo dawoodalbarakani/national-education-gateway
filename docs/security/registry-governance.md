@@ -55,3 +55,16 @@ Administrative unit types are ordered and parent-type constrained. Root units mu
 - `GET /api/v1/admin/administrative/units/{unitId}/audit` — bounded read-only history for administrative hierarchy changes.
 
 All writes are authenticated, role-gated, validated server-side and audited. Institutional tenant data and operational records are not exposed through national registry endpoints.
+
+## National registry audit explorer
+
+The national administration portal exposes a consolidated, read-only registry audit timeline:
+
+- `GET /api/v1/admin/audit/registry`
+- Access is restricted server-side to `PlatformAdministrator` and `CountryAdministrator`.
+- Optional filters: `recordType`, `action`, `from`, and `to` (ISO 8601 timestamps).
+- Supported record types are explicitly allow-listed: educational institutions, ministry authorities, administrative units, and the country deployment profile.
+- Results are ordered newest first and bounded to 50 by default, with a maximum of 100 events per request.
+- Invalid limits, unsupported record types, oversized action filters, and reversed date ranges return HTTP 400.
+- The response contains registry audit metadata only. It does not query institutional operational tables, learner/staff records, connector credentials, or import payloads.
+- The endpoint is intended for national oversight and incident traceability; it is read-only and does not alter audit records.

@@ -286,6 +286,7 @@ app.MapNationalInstitutionAuditEndpoints();
 app.MapNationalMinistryAuditEndpoints();
 app.MapNationalCountryProfileAuditEndpoints();
 app.MapNationalAdministrativeUnitAuditEndpoints();
+app.MapNationalRegistryAuditExplorerEndpoints();
 app.MapAdministrativeHierarchyEndpoints();
 app.MapEducationalInstitutionEndpoints();
 app.MapOrganizationLifecycleEndpoints();
