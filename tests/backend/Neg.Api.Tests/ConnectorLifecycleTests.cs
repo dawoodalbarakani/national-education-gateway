@@ -136,6 +136,28 @@ public sealed class ConnectorLifecycleTests : IClassFixture<NegApiFactory>
         Assert.Equal(200, disabled.StatusCode);
         Assert.Equal(ConnectorStatus.Disabled, disabled.Data!.Status);
 
+        var reconfigured = await service.ConfigureAsync(actor, seed.InstitutionId, connectorId,
+            new ConfigureConnectorRequest(validConfig.RootElement.Clone(),
+                "vault://neg/connectors/sis-main", "Update adapter settings after maintenance"),
+            "neg019-reconfigure");
+        Assert.Equal(200, reconfigured.StatusCode);
+        var cannotEnableOldHealth = await service.EnableAsync(actor, seed.InstitutionId, connectorId,
+            new ConnectorTransitionRequest("Configuration changed; previous health is stale"),
+            "neg019-enable-after-config-change");
+        Assert.Equal(409, cannotEnableOldHealth.StatusCode);
+        var postConfigHealth = await service.RecordHealthAsync(actor, seed.InstitutionId, connectorId,
+            new RecordConnectorHealthRequest(ConnectorHealthStatus.Healthy, 105, "connectivity_ok", "Post-configuration check passed"),
+            "neg019-health-after-config");
+        Assert.Equal(201, postConfigHealth.StatusCode);
+        var enabledAfterConfig = await service.EnableAsync(actor, seed.InstitutionId, connectorId,
+            new ConnectorTransitionRequest("Post-configuration health check passed"),
+            "neg019-enable-after-config");
+        Assert.Equal(200, enabledAfterConfig.StatusCode);
+        var disabledAfterConfig = await service.DisableAsync(actor, seed.InstitutionId, connectorId,
+            new ConnectorTransitionRequest("Final shutdown before retirement"),
+            "neg019-final-disable");
+        Assert.Equal(200, disabledAfterConfig.StatusCode);
+
         var retired = await service.RetireAsync(actor, seed.InstitutionId, connectorId,
             new ConnectorTransitionRequest("Integration replaced by a new provider"),
             "neg019-retire");
@@ -154,7 +176,7 @@ public sealed class ConnectorLifecycleTests : IClassFixture<NegApiFactory>
         Assert.Equal(409, cannotReconfigure.StatusCode);
 
         var history = await service.ListHealthAsync(actor, seed.InstitutionId, connectorId, "neg019-health-history");
-        Assert.Equal(5, history.Data!.Count);
+        Assert.Equal(6, history.Data!.Count);
 
         var list = await service.ListAsync(actor, seed.InstitutionId, "neg019-list");
         Assert.Contains(list.Data!, item => item.Id == connectorId && item.Status == ConnectorStatus.Retired);
