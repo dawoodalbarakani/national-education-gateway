@@ -378,11 +378,15 @@ public sealed partial class ImportService(
             database.ChangeTracker.Clear();
             var failedBatch = await database.ImportBatches.SingleAsync(item =>
                 item.Id == batchId && item.InstitutionId == institutionId, cancellationToken);
+            if (failedBatch.Status == ImportBatchStatus.Completed)
+                return Success(await GetDetailsAsync(failedBatch, cancellationToken), 200);
             var failedRecords = await database.ImportRecords
                 .Where(record => record.BatchId == batchId && record.InstitutionId == institutionId
                     && (retryOnly ? record.Status == ImportRecordStatus.Failed : record.Status == ImportRecordStatus.Validated))
                 .OrderBy(record => record.RowNumber)
                 .ToListAsync(cancellationToken);
+            if (failedRecords.Count == 0)
+                return Success(await GetDetailsAsync(failedBatch, cancellationToken), 200);
             var failedAt = DateTimeOffset.UtcNow;
             foreach (var record in failedRecords)
             {
