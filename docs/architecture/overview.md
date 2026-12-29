@@ -62,3 +62,8 @@ The country deployment exposes a versioned Federation Hub boundary for explicitl
 ## Institution integration connectors
 
 Institution integrations are registered as institution-owned connectors with a governed lifecycle (Draft, Configured, Enabled, Disabled, Retired). Connector configuration contains no secret values; credentials are represented only by external secret-manager references. Health reports gate activation and unhealthy reports automatically disable enabled connectors. Connector state, health, and audit data are tenant-isolated by PostgreSQL RLS. See [connector lifecycle security](../security/integration-connectors.md) and [connector API contract v1](../openapi/connectors-v1.yaml).
+
+
+## Institution data import pipeline
+
+Institution data imports use a versioned JSON pipeline with per-domain schemas, batch and row idempotency, record-key deduplication, CreateOnly/Upsert modes, append-only attempt history, and bounded retries. Validated records enter an institution-owned staging sink for later domain adapters; the import core does not replace SIS/LMS/ERP systems. See [import pipeline security and operations](../security/import-pipelines.md) and [import API contract v1](../openapi/imports-v1.yaml).
