@@ -263,12 +263,15 @@ components:
           enum: [active, inactive, archived]
     ImportBatch:
       type: object
-      required: [id, institutionId, sourceSystem, dataDomain, schemaVersion, classification, mode, status, totalRows, validRows, rejectedRows, importedRows, duplicateRows, updatedRows, conflictRows, failedRows, idempotencyKey, requestHash, createdAt, updatedAt]
+      required: [id, institutionId, createdByUserId, sourceSystem, dataDomain, schemaVersion, classification, mode, status, totalRows, validRows, rejectedRows, importedRows, duplicateRows, updatedRows, conflictRows, failedRows, idempotencyKey, requestHash, createdAt, updatedAt]
       properties:
         id:
           type: string
           format: uuid
         institutionId:
+          type: string
+          format: uuid
+        createdByUserId:
           type: string
           format: uuid
         sourceSystem:
