@@ -52,5 +52,6 @@ Administrative unit types are ordered and parent-type constrained. Root units mu
 - `GET /api/v1/registry/audit`
 - `GET /api/v1/admin/institutions/search`
 - `GET /api/v1/admin/institutions/{institutionId}/audit`
+- `GET /api/v1/admin/administrative/units/{unitId}/audit` — bounded read-only history for administrative hierarchy changes.
 
 All writes are authenticated, role-gated, validated server-side and audited. Institutional tenant data and operational records are not exposed through national registry endpoints.
