@@ -188,7 +188,7 @@ export default function NationalAdminWorkspace() {
 
         <section className={styles.section} id="institutions" aria-labelledby="institutions-title">
           <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>السجل المرجعي</p><h2 id="institutions-title">المؤسسات التعليمية</h2></div><span className={styles.sectionCount}>{results ? `${results.totalCount.toLocaleString("ar")} سجل` : "—"}</span></div>
-          <form className={styles.searchForm} onSubmit={(event) => { event.preventDefault(); void search(1); }}>
+          <form className={styles.searchForm} onSubmit={(event) => { event.preventDefault(); void search(1, query, status); }}>
             <label className={styles.searchField}><span>بحث بالاسم أو الرمز أو المالك</span><input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={120} placeholder="اكتب اسم المؤسسة أو رمزها..." /></label>
             <label className={styles.filterField}><span>الحالة</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">كل الحالات</option><option value="Draft">مسودة</option><option value="Active">نشطة</option><option value="Suspended">موقوفة</option><option value="Archived">مؤرشفة</option></select></label>
             <button className={styles.primaryButton} type="submit" disabled={busy}>{busy ? "جارٍ البحث..." : "بحث"}</button>
