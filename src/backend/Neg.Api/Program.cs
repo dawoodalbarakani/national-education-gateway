@@ -247,6 +247,7 @@ app.MapMultiFactorAuthenticationEndpoints();
 app.MapOidcAuthenticationEndpoints();
 app.MapInstitutionMembershipEndpoints();
 app.MapCountryRegistryEndpoints();
+app.MapAdministrativeHierarchyEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {

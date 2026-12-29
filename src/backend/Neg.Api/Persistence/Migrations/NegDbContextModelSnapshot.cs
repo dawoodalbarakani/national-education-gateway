@@ -258,6 +258,8 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<string>("Action").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
             entity.Property<string>("CorrelationId").HasMaxLength(64).HasColumnType("character varying(64)");
             entity.Property<DateTimeOffset>("OccurredAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid?>("PreviousParentId");
+            entity.Property<Guid?>("NewParentId");
             entity.Property<string>("Reason").HasMaxLength(256).HasColumnType("character varying(256)");
             entity.Property<string>("ReasonCode").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
             entity.Property<string>("RecordId").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
@@ -269,6 +271,67 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.HasIndex("RecordType", "RecordId", "OccurredAt");
             entity.ToTable("RegistryAuditEvents");
         });
+
+        modelBuilder.Entity<AdministrativeUnitType>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<string>("Key").IsRequired().HasMaxLength(48).HasColumnType("character varying(48)");
+            entity.Property<int>("LevelOrder");
+            entity.Property<string>("Name").IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            entity.Property<Guid?>("ParentTypeId");
+            entity.HasKey("Id");
+            entity.HasIndex("Key").IsUnique();
+            entity.HasIndex("ParentTypeId");
+            entity.ToTable("AdministrativeUnitTypes", table =>
+            {
+                table.HasCheckConstraint("CK_AdministrativeUnitTypes_LevelOrder", "\"LevelOrder\" > 0");
+            });
+        });
+
+        modelBuilder.Entity<AdministrativeUnit>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<string>("Code").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<string>("Name").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+            entity.Property<Guid?>("ParentId");
+            entity.Property<Guid?>("ParentTypeId");
+            entity.Property<RegistryStatus>("Status").HasColumnType("integer");
+            entity.Property<Guid>("TypeId");
+            entity.Property<DateOnly>("ValidFrom").HasColumnType("date");
+            entity.Property<DateOnly?>("ValidTo").HasColumnType("date");
+            entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("Version").IsConcurrencyToken();
+            entity.HasKey("Id");
+            entity.HasAlternateKey("Id", "TypeId");
+            entity.HasIndex("ParentId", "ParentTypeId");
+            entity.HasIndex("ParentId", "Status");
+            entity.HasIndex("TypeId", "Code").IsUnique();
+            entity.ToTable("AdministrativeUnits", table =>
+            {
+                table.HasCheckConstraint("CK_AdministrativeUnits_ParentPair",
+                    "(\"ParentId\" IS NULL AND \"ParentTypeId\" IS NULL) OR (\"ParentId\" IS NOT NULL AND \"ParentTypeId\" IS NOT NULL)");
+                table.HasCheckConstraint("CK_AdministrativeUnits_Validity",
+                    "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\"");
+            });
+        });
+
+        modelBuilder.Entity<AdministrativeUnitType>()
+            .HasOne<AdministrativeUnitType>().WithMany()
+            .HasForeignKey("ParentTypeId")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<AdministrativeUnit>()
+            .HasOne<AdministrativeUnitType>().WithMany()
+            .HasForeignKey("TypeId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<AdministrativeUnit>()
+            .HasOne<AdministrativeUnit>().WithMany()
+            .HasForeignKey("ParentId", "ParentTypeId")
+            .HasPrincipalKey("Id", "TypeId")
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<InstitutionMembership>()
             .HasOne<NegUser>().WithMany().HasForeignKey("UserId")
