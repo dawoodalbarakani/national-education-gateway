@@ -149,6 +149,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.HasKey("Id");
             entity.HasIndex("ActorUserId", "OccurredAt");
             entity.HasIndex("InstitutionId", "MembershipId", "OccurredAt");
+            entity.HasIndex("MembershipId", "InstitutionId");
             entity.ToTable("InstitutionMembershipLifecycleEvents");
         });
 
