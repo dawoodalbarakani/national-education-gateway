@@ -42,7 +42,7 @@ Validation occurs at batch creation. Invalid rows remain visible with structured
 
 ## Authorization and isolation
 
-All routes require an authenticated active institution member. Permissions:
+All routes require an authenticated active institution member. The member's clearance level must meet or exceed the batch classification for creation, processing, record inspection, and attempt-history access. Batch listings are filtered to the caller's clearance. Upserts preserve the highest classification already assigned to a staged record. Permissions:
 - `imports:manage:any`: create, process, and retry batches.
 - `imports:read:any`: list and inspect batches, records, and attempts.
 
