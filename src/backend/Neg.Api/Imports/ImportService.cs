@@ -19,6 +19,7 @@ public sealed partial class ImportService(
     private const string CurrentSchemaVersion = "1.0";
     private const int MaximumRows = 5000;
     private const int MaximumPayloadBytes = 65_536;
+    private const int MaximumBatchBytes = 16_777_216;
     private const int MaximumAttempts = 3;
     private static readonly string[] SupportedDomains =
         ["institution.reference", "academic.term", "course.catalog", "learner.enrollment"];
@@ -206,6 +207,7 @@ public sealed partial class ImportService(
         SupportedDomains,
         MaximumRows,
         MaximumPayloadBytes,
+        MaximumBatchBytes,
         MaximumAttempts,
         ["CreateOnly", "Upsert"]);
 
@@ -241,6 +243,8 @@ public sealed partial class ImportService(
             .ToListAsync(cancellationToken);
         if (eligible.Count == 0)
             return Failure<ImportBatchDetailsDto>(409, retryOnly ? "no_failed_records_to_retry" : "no_validated_records_to_process");
+        if (retryOnly && eligible.All(record => record.AttemptCount >= MaximumAttempts))
+            return Failure<ImportBatchDetailsDto>(409, "maximum_import_attempts_exceeded");
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         try
@@ -344,7 +348,7 @@ public sealed partial class ImportService(
             await transaction.CommitAsync(cancellationToken);
             return Success(await GetDetailsAsync(batch, cancellationToken), 200);
         }
-        catch (Exception exception) when (exception is DbUpdateException or DbUpdateConcurrencyException)
+        catch (DbUpdateException)
         {
             await transaction.RollbackAsync(CancellationToken.None);
             database.ChangeTracker.Clear();
@@ -382,7 +386,6 @@ public sealed partial class ImportService(
             RecalculateBatch(failedBatch, await database.ImportRecords
                 .Where(record => record.BatchId == batchId && record.InstitutionId == institutionId)
                 .ToListAsync(cancellationToken));
-            failedBatch.Status = ImportBatchStatus.Failed;
             failedBatch.UpdatedAt = failedAt;
             failedBatch.Version = Guid.NewGuid();
             await database.SaveChangesAsync(cancellationToken);
@@ -396,7 +399,7 @@ public sealed partial class ImportService(
             .Where(record => record.BatchId == batch.Id && record.InstitutionId == batch.InstitutionId)
             .OrderBy(record => record.RowNumber)
             .ToListAsync(cancellationToken);
-        return new ImportBatchDetailsDto(batch is null ? throw new InvalidOperationException() : ToBatchDto(batch),
+        return new ImportBatchDetailsDto(ToBatchDto(batch),
             records.Select(ToRecordDto).ToArray());
     }
 
@@ -437,6 +440,7 @@ public sealed partial class ImportService(
             && RecordKeyRegex().IsMatch(row.RecordKey?.Trim() ?? string.Empty)
             && row.Payload.ValueKind == JsonValueKind.Object
             && Encoding.UTF8.GetByteCount(row.Payload.GetRawText()) <= MaximumPayloadBytes)
+        && request.Records.Sum(row => (long)Encoding.UTF8.GetByteCount(row.Payload.GetRawText())) <= MaximumBatchBytes
         && ClassificationAllowed(request.DataDomain.Trim().ToLowerInvariant(), request.Classification);
 
     private static bool ClassificationAllowed(string domain, int classification) => domain switch
