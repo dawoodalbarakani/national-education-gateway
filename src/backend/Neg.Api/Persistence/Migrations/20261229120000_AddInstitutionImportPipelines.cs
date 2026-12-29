@@ -136,6 +136,7 @@ public sealed class AddInstitutionImportPipelines : Migration
                 BatchId = table.Column<Guid>(type: "uuid", nullable: false),
                 RecordId = table.Column<Guid>(type: "uuid", nullable: false),
                 InstitutionId = table.Column<Guid>(type: "uuid", nullable: false),
+                ActorUserId = table.Column<Guid>(type: "uuid", nullable: false),
                 AttemptNumber = table.Column<int>(type: "integer", nullable: false),
                 Outcome = table.Column<int>(type: "integer", nullable: false),
                 ErrorCode = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
