@@ -10,6 +10,7 @@ using Neg.Api.Identity;
 using Neg.Api.Authorization;
 using Neg.Api.Persistence;
 using Neg.Api.Registry;
+using Neg.Api.Federation;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
@@ -181,6 +182,11 @@ builder.Services.AddScoped<IInstitutionTenantContext>(services =>
 builder.Services.AddScoped<IInstitutionAuthorizationService, InstitutionAuthorizationService>();
 builder.Services.AddScoped<IInstitutionMembershipService, InstitutionMembershipService>();
 builder.Services.AddScoped<IInstitutionDataSharingService, InstitutionDataSharingService>();
+builder.Services.AddScoped<FederationContext>();
+builder.Services.AddScoped<IFederationContext>(services => services.GetRequiredService<FederationContext>());
+builder.Services.AddScoped<IPasswordHasher<FederationPartner>, PasswordHasher<FederationPartner>>();
+builder.Services.AddScoped<IFederationPartnerService, FederationPartnerService>();
+builder.Services.AddScoped<IFederationExchangeService, FederationExchangeService>();
 builder.Services.AddScoped<IAuthorizationHandler, InstitutionPermissionHandler>();
 
 builder.Services.AddHealthChecks()
@@ -228,6 +234,7 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseMiddleware<InstitutionTenantContextMiddleware>();
+app.UseMiddleware<FederationAuthenticationMiddleware>();
 app.UseAuthorization();
 
 app.MapGet("/", (IOptions<PlatformOptions> options) => Results.Ok(new
@@ -257,6 +264,8 @@ app.MapAdministrativeHierarchyEndpoints();
 app.MapEducationalInstitutionEndpoints();
 app.MapOrganizationLifecycleEndpoints();
 app.MapDataSharingEndpoints();
+app.MapFederationPartnerEndpoints();
+app.MapFederationEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
