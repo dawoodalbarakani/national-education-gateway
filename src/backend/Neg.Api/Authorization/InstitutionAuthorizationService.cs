@@ -132,7 +132,8 @@ public sealed partial class InstitutionAuthorizationService(
         {
             Id = Guid.NewGuid(),
             UserId = userId,
-            InstitutionId = resource.InstitutionId == Guid.Empty ? null : resource.InstitutionId,
+            InstitutionId = tenantContext.IsResolved ? tenantContext.InstitutionId
+                : resource.InstitutionId == Guid.Empty ? null : resource.InstitutionId,
             ResourceId = resource.ResourceId,
             ResourceType = Limit(resourceType, 64),
             Action = Limit(action, 64),
