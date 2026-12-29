@@ -148,6 +148,12 @@ public sealed class FederationHubTests : IClassFixture<NegApiFactory>
         var afterSuspension = await service.IssueTokenAsync(new FederationTokenRequest(
             rotated.Data.Partner.ClientId, rotated.Data.ClientSecret));
         Assert.Equal(401, afterSuspension.StatusCode);
+
+        var reactivated = await service.ActivatePartnerAsync(rotated.Data.Partner.Id);
+        Assert.Equal(200, reactivated.StatusCode);
+        var afterReactivation = await service.IssueTokenAsync(new FederationTokenRequest(
+            rotated.Data.Partner.ClientId, rotated.Data.ClientSecret));
+        Assert.Equal(200, afterReactivation.StatusCode);
     }
 
     private async Task<SeedData> SeedFederationPartnerAsync(bool includePolicy)
