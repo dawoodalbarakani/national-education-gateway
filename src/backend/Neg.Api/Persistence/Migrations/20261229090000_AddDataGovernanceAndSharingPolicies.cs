@@ -163,23 +163,21 @@ public sealed class AddDataGovernanceAndSharingPolicies : Migration
                     onDelete: ReferentialAction.Restrict);
             });
 
-        migrationBuilder.CreateIndex("IX_InstitutionDataSharingPolicies_OwnerInstitutionId",
-            "InstitutionDataSharingPolicies", "OwnerInstitutionId");
         migrationBuilder.CreateIndex("IX_InstitutionDataSharingPolicies_RecipientInstitutionId",
             "InstitutionDataSharingPolicies", "RecipientInstitutionId");
-        migrationBuilder.CreateIndex("IX_InstitutionDataSharingPolicies_Owner_Recipient_Domain_Purpose_Status",
+        migrationBuilder.CreateIndex("IX_InstitutionDataSharingPolicies_OwnerInstitutionId_RecipientInstitutionId_DataDomain_Purpose_Status",
             "InstitutionDataSharingPolicies", new[] { "OwnerInstitutionId", "RecipientInstitutionId", "DataDomain", "Purpose", "Status" });
-        migrationBuilder.CreateIndex("IX_DataSharingRequests_Requester_Status_CreatedAt",
+        migrationBuilder.CreateIndex("IX_DataSharingRequests_RequesterInstitutionId_Status_CreatedAt",
             "DataSharingRequests", new[] { "RequesterInstitutionId", "Status", "CreatedAt" });
-        migrationBuilder.CreateIndex("IX_DataSharingRequests_Owner_Status_CreatedAt",
+        migrationBuilder.CreateIndex("IX_DataSharingRequests_OwnerInstitutionId_Status_CreatedAt",
             "DataSharingRequests", new[] { "OwnerInstitutionId", "Status", "CreatedAt" });
         migrationBuilder.CreateIndex("IX_DataSharingRequests_RecipientInstitutionId",
             "DataSharingRequests", "RecipientInstitutionId");
         migrationBuilder.CreateIndex("IX_DataSharingRequests_PolicyId",
             "DataSharingRequests", "PolicyId");
-        migrationBuilder.CreateIndex("IX_DataSharingAuditEvents_Owner_OccurredAt",
+        migrationBuilder.CreateIndex("IX_DataSharingAuditEvents_OwnerInstitutionId_OccurredAt",
             "DataSharingAuditEvents", new[] { "OwnerInstitutionId", "OccurredAt" });
-        migrationBuilder.CreateIndex("IX_DataSharingAuditEvents_Recipient_OccurredAt",
+        migrationBuilder.CreateIndex("IX_DataSharingAuditEvents_RecipientInstitutionId_OccurredAt",
             "DataSharingAuditEvents", new[] { "RecipientInstitutionId", "OccurredAt" });
         migrationBuilder.CreateIndex("IX_DataSharingAuditEvents_RequestId",
             "DataSharingAuditEvents", "RequestId");
