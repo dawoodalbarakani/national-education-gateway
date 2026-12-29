@@ -562,7 +562,11 @@ public sealed class NegDbContext(
                 .HasForeignKey(connector => connector.InstitutionId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(connector => new { connector.InstitutionId, connector.Key }).IsUnique();
             entity.HasIndex(connector => new { connector.InstitutionId, connector.Status });
-            entity.ToTable("IntegrationConnectors");
+            entity.ToTable("IntegrationConnectors", table =>
+            {
+                table.HasCheckConstraint("CK_IntegrationConnectors_Status", "\"Status\" BETWEEN 1 AND 5");
+                table.HasCheckConstraint("CK_IntegrationConnectors_Type", "\"Type\" BETWEEN 1 AND 7");
+            });
         });
 
         builder.Entity<ConnectorHealthEvent>(entity =>
@@ -578,7 +582,11 @@ public sealed class NegDbContext(
             entity.HasOne<EducationalInstitution>().WithMany()
                 .HasForeignKey(health => health.InstitutionId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(health => new { health.InstitutionId, health.ConnectorId, health.CheckedAt });
-            entity.ToTable("ConnectorHealthEvents");
+            entity.ToTable("ConnectorHealthEvents", table =>
+            {
+                table.HasCheckConstraint("CK_ConnectorHealthEvents_Status", "\"Status\" BETWEEN 0 AND 3");
+                table.HasCheckConstraint("CK_ConnectorHealthEvents_Latency", "\"LatencyMs\" IS NULL OR (\"LatencyMs\" >= 0 AND \"LatencyMs\" <= 120000)");
+            });
         });
 
         builder.Entity<ConnectorAuditEvent>(entity =>
