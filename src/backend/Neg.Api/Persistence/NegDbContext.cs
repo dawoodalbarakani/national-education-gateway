@@ -674,6 +674,7 @@ public sealed class NegDbContext(
         {
             entity.HasKey(record => record.Id);
             entity.Property(record => record.DataDomain).HasMaxLength(64).IsRequired();
+            entity.Property(record => record.Classification).IsRequired();
             entity.Property(record => record.RecordKey).HasMaxLength(128).IsRequired();
             entity.Property(record => record.PayloadHash).HasMaxLength(64).IsRequired();
             entity.Property(record => record.PayloadJson).HasColumnType("jsonb").IsRequired();
