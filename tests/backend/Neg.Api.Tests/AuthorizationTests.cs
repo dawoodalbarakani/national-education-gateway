@@ -47,6 +47,54 @@ public sealed class AuthorizationTests : IClassFixture<NegApiFactory>
     }
 
     [Fact]
+    public async Task User_can_hold_multiple_scoped_memberships_in_the_same_institution()
+    {
+        var fixture = await CreateFixtureAsync("documents:read:own");
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
+        var secondDepartmentId = Guid.NewGuid();
+        var secondMembership = new InstitutionMembership
+        {
+            Id = Guid.NewGuid(),
+            UserId = fixture.UserId,
+            InstitutionId = fixture.InstitutionId,
+            DepartmentId = secondDepartmentId,
+            ClearanceLevel = 2
+        };
+        var secondRole = new InstitutionRole
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = fixture.InstitutionId,
+            Key = "department-b-reader",
+            Name = "Department B reader"
+        };
+        database.InstitutionMemberships.Add(secondMembership);
+        database.InstitutionRoles.Add(secondRole);
+        database.MembershipRoles.Add(new MembershipRole
+        {
+            MembershipId = secondMembership.Id,
+            RoleId = secondRole.Id,
+            InstitutionId = fixture.InstitutionId
+        });
+        database.RolePermissions.Add(new RolePermission
+        {
+            RoleId = secondRole.Id,
+            InstitutionId = fixture.InstitutionId,
+            Permission = "documents:read:any"
+        });
+        await database.SaveChangesAsync();
+
+        var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
+        var result = await authorization.AuthorizeAsync(
+            CreatePrincipal(fixture.UserId),
+            new InstitutionAuthorizationResource(
+                fixture.InstitutionId, Guid.NewGuid(), Guid.NewGuid(), secondDepartmentId, 1),
+            new InstitutionPermissionRequirement("documents", "read"));
+
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
     public async Task Non_owner_without_any_scope_permission_is_denied_and_audited()
     {
         var fixture = await CreateFixtureAsync("documents:read:own");
