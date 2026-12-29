@@ -19,6 +19,9 @@ public interface IConnectorService
     Task<ConnectorOperationResult<ConnectorHealthDto>> RecordHealthAsync(
         ClaimsPrincipal actor, Guid institutionId, Guid connectorId, RecordConnectorHealthRequest request,
         string? correlationId, CancellationToken cancellationToken = default);
+    Task<ConnectorOperationResult<IReadOnlyList<ConnectorAuditDto>>> ListAuditAsync(
+        ClaimsPrincipal actor, Guid institutionId, Guid connectorId, string? correlationId,
+        CancellationToken cancellationToken = default);
     Task<ConnectorOperationResult<IReadOnlyList<ConnectorHealthDto>>> ListHealthAsync(
         ClaimsPrincipal actor, Guid institutionId, Guid connectorId, string? correlationId,
         CancellationToken cancellationToken = default);
