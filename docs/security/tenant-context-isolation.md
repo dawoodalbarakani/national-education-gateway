@@ -2,7 +2,7 @@
 
 ## Trust boundary
 
-Institution-scoped API routes use the route's institution identifier only as a tenant-selection request. It is not proof of access. The tenant middleware runs after authentication, reads the route value (never an untrusted tenant header), and resolves an active, non-expired membership for the authenticated user and exact institution. If no matching membership exists, the request fails with 404 before the application endpoint runs.
+Institution-scoped API routes use the route's institution identifier only as a tenant-selection request. It is not proof of access. The tenant middleware runs after authentication, reads the route value (never an untrusted tenant header), and verifies that the institution itself is active and currently effective, then resolves an active, non-expired membership for the authenticated user and exact institution. If no matching membership exists, the request fails with 404 before the application endpoint runs.
 
 The middleware binds a request-scoped tenant context containing the authenticated user ID and institution ID. The context cannot be rebound to a different tenant during the request. Client-supplied X-Institution-Id headers and query/body tenant identifiers do not establish or override the context.
 
