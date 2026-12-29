@@ -252,6 +252,12 @@ public sealed partial class ImportService(
             batch.Status = ImportBatchStatus.Processing;
             batch.UpdatedAt = DateTimeOffset.UtcNow;
             batch.Version = Guid.NewGuid();
+            var recordKeys = eligible.Select(record => record.RecordKey).Distinct(StringComparer.Ordinal).ToArray();
+            var existingRecords = await database.ImportedRecords
+                .Where(item => item.InstitutionId == institutionId
+                    && item.DataDomain == batch.DataDomain
+                    && recordKeys.Contains(item.RecordKey))
+                .ToDictionaryAsync(item => item.RecordKey, StringComparer.Ordinal, cancellationToken);
             foreach (var record in eligible)
             {
                 var startedAt = DateTimeOffset.UtcNow;
@@ -267,17 +273,14 @@ public sealed partial class ImportService(
                 record.AttemptCount = attemptNumber;
                 record.Status = ImportRecordStatus.Processing;
                 record.LastErrorCode = null;
-                var existing = await database.ImportedRecords.SingleOrDefaultAsync(item =>
-                    item.InstitutionId == institutionId
-                    && item.DataDomain == batch.DataDomain
-                    && item.RecordKey == record.RecordKey, cancellationToken);
+                existingRecords.TryGetValue(record.RecordKey, out var existing);
 
                 ImportAttemptOutcome outcome;
                 string? errorCode = null;
                 string? message = null;
                 if (existing is null)
                 {
-                    database.ImportedRecords.Add(new ImportedRecord
+                    var importedRecord = new ImportedRecord
                     {
                         Id = Guid.NewGuid(),
                         InstitutionId = institutionId,
@@ -290,7 +293,9 @@ public sealed partial class ImportService(
                         ImportedAt = startedAt,
                         UpdatedAt = startedAt,
                         Version = Guid.NewGuid()
-                    });
+                    };
+                    database.ImportedRecords.Add(importedRecord);
+                    existingRecords.Add(record.RecordKey, importedRecord);
                     record.Status = ImportRecordStatus.Imported;
                     outcome = ImportAttemptOutcome.Imported;
                 }
