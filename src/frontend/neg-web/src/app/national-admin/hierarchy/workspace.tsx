@@ -23,6 +23,19 @@ type Unit = {
 };
 
 type Hierarchy = { types: UnitType[]; units: Unit[] };
+type UnitAuditEvent = {
+  id: string;
+  action: string;
+  actorUserId: string;
+  previousStatus?: string | number | null;
+  newStatus?: string | number | null;
+  previousParentId?: string | null;
+  newParentId?: string | null;
+  reasonCode: string;
+  reason?: string | null;
+  correlationId?: string | null;
+  occurredAt: string;
+};
 
 const endpoint = "/api/v1/registry/administrative";
 
@@ -59,6 +72,10 @@ export default function AdministrativeHierarchyWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [auditUnit, setAuditUnit] = useState<Unit | null>(null);
+  const [auditItems, setAuditItems] = useState<UnitAuditEvent[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState("");
   const [typeForm, setTypeForm] = useState({ key: "", name: "", levelOrder: "1", parentTypeId: "" });
   const [unitForm, setUnitForm] = useState({ typeId: "", parentId: "", code: "", name: "", validFrom: "", validTo: "" });
   const [moveForm, setMoveForm] = useState({ unitId: "", parentId: "", reason: "" });
@@ -148,8 +165,32 @@ export default function AdministrativeHierarchyWorkspace() {
     } finally { setBusy(false); }
   }
 
+  async function openAudit(unit: Unit) {
+    setAuditUnit(unit);
+    setAuditItems([]);
+    setAuditError("");
+    setAuditLoading(true);
+    try {
+      const result = await request<{ items: UnitAuditEvent[] }>(
+        "/api/v1/admin/administrative/units/" + unit.id + "/audit?limit=50",
+      );
+      setAuditItems(result.items);
+    } catch (caught) {
+      setAuditError(caught instanceof Error ? caught.message : "تعذر تحميل سجل تدقيق الوحدة.");
+    } finally {
+      setAuditLoading(false);
+    }
+  }
+
   function parentName(parentId?: string | null) {
     return data.units.find((unit) => unit.id === parentId)?.name ?? "مستوى جذري";
+  }
+
+  function dateTimeLabel(value: string) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? value
+      : new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(date);
   }
 
   return (
@@ -202,17 +243,42 @@ export default function AdministrativeHierarchyWorkspace() {
         {loading ? <p className={styles.muted}>جارٍ تحميل الوحدات...</p> : data.units.length === 0 ? <p className={styles.empty}>لا توجد وحدات إدارية مسجلة.</p> : (
           <div className={styles.unitTableWrap}>
             <table className={styles.unitTable}>
-              <thead><tr><th>الرمز</th><th>اسم الوحدة</th><th>نوع المستوى</th><th>الوحدة الأب</th><th>الحالة</th><th>الصلاحية</th></tr></thead>
+              <thead><tr><th>الرمز</th><th>اسم الوحدة</th><th>نوع المستوى</th><th>الوحدة الأب</th><th>الحالة</th><th>الصلاحية</th><th>التدقيق</th></tr></thead>
               <tbody>{data.units.map((unit) => (
                 <tr key={unit.id}>
                   <td><code>{unit.code}</code></td><td>{unit.name}</td>
                   <td>{data.types.find((item) => item.id === unit.typeId)?.name ?? "—"}</td>
                   <td>{parentName(unit.parentId)}</td><td>{unit.status === "Active" ? "نشطة" : unit.status}</td>
                   <td>{unit.validFrom}{unit.validTo ? ` — ${unit.validTo}` : " — مفتوحة"}</td>
+                  <td><button className={styles.secondary} type="button" onClick={() => void openAudit(unit)}>سجل التدقيق</button></td>
                 </tr>
               ))}</tbody>
             </table>
           </div>
+        )}
+        {auditUnit && (
+          <section className={styles.panel} aria-labelledby="unit-audit-title">
+            <div className={styles.panelTitle}>
+              <div><p className={styles.eyebrow}>سجل تغييرات الوحدة</p><h2 id="unit-audit-title">{auditUnit.name} · {auditUnit.code}</h2></div>
+              <button className={styles.secondary} type="button" onClick={() => setAuditUnit(null)}>إغلاق السجل</button>
+            </div>
+            <p className={styles.muted}>عرض آخر ٥٠ حدثاً من سجل التدقيق الوطني. البيانات للقراءة فقط ولا تتضمن بيانات تشغيل المؤسسات.</p>
+            {auditError && <p className={styles.error} role="alert">{auditError}</p>}
+            {auditLoading ? <p className={styles.muted} role="status">جارٍ تحميل سجل التدقيق...</p> :
+              auditItems.length === 0 && !auditError ? <p className={styles.empty}>لا توجد أحداث تدقيق مسجلة لهذه الوحدة.</p> :
+              <ol className={styles.typeList}>
+                {auditItems.map((event) => (
+                  <li key={event.id}>
+                    <span className={styles.level}>{dateTimeLabel(event.occurredAt)}</span>
+                    <strong>{event.action}</strong>
+                    <small>المنفذ: <bdi>{event.actorUserId}</bdi></small>
+                    <small>{event.reason || event.reasonCode}</small>
+                    {event.previousParentId !== event.newParentId && <small>الوحدة الأب: <bdi>{event.previousParentId || "جذر"}</bdi> ← <bdi>{event.newParentId || "جذر"}</bdi></small>}
+                    {event.correlationId && <small>التتبع: <bdi>{event.correlationId}</bdi></small>}
+                  </li>
+                ))}
+              </ol>}
+          </section>
         )}
         <form className={styles.form} onSubmit={submitUnit}>
           <h3>إضافة وحدة إدارية</h3>
