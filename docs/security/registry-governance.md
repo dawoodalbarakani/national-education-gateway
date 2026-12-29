@@ -1,4 +1,4 @@
-# Country and Ministry Registry Governance
+# Country and registry governance
 
 ## Country deployment identity
 
@@ -6,43 +6,51 @@ Each NEG deployment stores exactly one country profile in its own PostgreSQL dat
 
 The registry does not call a shared cross-country service and does not introduce a global country database. Country-specific infrastructure, keys, identity stores, and records remain deployment-local.
 
-## Ministry authorities
-
-Each ministry authority has a stable UUID, unique uppercase code, official name, effective date range, and lifecycle status:
-
-- `Active`: current authority.
-- `Suspended`: temporarily inactive; may be reactivated.
-- `Archived`: terminal state; cannot be reactivated.
-
-Codes are normalized to uppercase before storage and have a unique database index. Effective end dates cannot precede effective start dates. Duplicate codes return a conflict response.
-
 ## Administrative access
 
-All registry endpoints require an authenticated user in either the `PlatformAdministrator` or `CountryAdministrator` role. The privileged-role MFA middleware additionally requires MFA enrollment before the endpoint can be reached. Institutional membership roles do not grant country registry administration.
+National registry and lifecycle endpoints require an authenticated user in either the `PlatformAdministrator` or `CountryAdministrator` role. Privileged-role MFA middleware additionally requires MFA enrollment before the endpoint can be reached. Institutional membership roles do not grant country registry administration.
 
-## Lifecycle and audit
+## Organization lifecycle
 
-Creating the country profile or ministry authority, and every ministry status transition, creates a registry audit event containing record type and ID, actor user ID, action, prior/new status, reason code, optional reason, correlation ID, and timestamp. Audit entries are written in the same database transaction as the registry mutation.
+Ministry authorities and educational institutions use the same explicit lifecycle workflow. The server is authoritative for allowed transitions:
 
-State transitions are explicit:
-- Active → Suspended
-- Suspended → Active
-- Active or Suspended → Archived
+| Current state | Allowed action | Result |
+| --- | --- | --- |
+| Draft | `submit` | PendingApproval |
+| PendingApproval | `approve` | Approved |
+| Approved or Suspended | `activate` | Active |
+| Active | `suspend` | Suspended |
+| Active or Suspended | `merge` | Merged |
+| Draft, PendingApproval, Approved, Active or Suspended | `close` | Closed |
 
-Archived records are terminal. Suspension and archival require a non-empty reason of at most 256 characters. Invalid transitions return conflict. Optimistic concurrency tokens protect registry records from silent lost updates.
+Merged and Closed are terminal. Merge requires a distinct, currently active and effective target record of the same organization type. The source record is marked Merged and records the target identifier; the target is not modified by the merge request.
 
-The audit endpoint is restricted to the same administrative roles and returns at most the 200 newest events. Operational retention and archival of audit events must follow each country's records-retention policy.
+Every lifecycle request requires a non-empty reason of at most 256 characters. Invalid transitions and invalid merge targets return HTTP 409; malformed requests return HTTP 400. Optimistic concurrency protects records from silent lost updates.
+
+## Audit and transactionality
+
+Each creation or lifecycle transition writes a registry audit event in the same database transaction as the registry mutation. Events include record type and ID, actor user ID, action, prior/new status, reason code, reason, optional related record ID, correlation ID and timestamp. Actor identity and status are derived by the server; clients cannot supply either field.
+
+The national institution audit endpoint is restricted to the same administrative roles and returns at most 100 newest events for one institution. The general registry audit endpoint supports record type and record ID filters. Operational retention and archival must follow each country's records-retention policy.
+
+## Administrative hierarchy
+
+Administrative unit types are ordered and parent-type constrained. Root units must be level one and cannot have a parent. Child units must reference an active unit of the immediately preceding type. Reparenting validates parent type, active status and cycles; every move requires a reason and is audited. Administrative hierarchy records remain country-deployment reference data and do not create institutional tenants.
 
 ## API
 
 - `GET /api/v1/registry/country`
 - `PUT /api/v1/registry/country` — initialize once only.
-- `GET /api/v1/registry/ministries` — optional `status` filter.
+- `GET /api/v1/registry/ministries`
 - `POST /api/v1/registry/ministries`
-- `GET /api/v1/registry/ministries/{ministryId}`
-- `POST /api/v1/registry/ministries/{ministryId}/suspend`
-- `POST /api/v1/registry/ministries/{ministryId}/activate`
-- `POST /api/v1/registry/ministries/{ministryId}/archive`
-- `GET /api/v1/registry/audit` — optional `recordType` and `recordId` filters.
+- `GET /api/v1/registry/administrative/tree`
+- `POST /api/v1/registry/administrative/types`
+- `POST /api/v1/registry/administrative/units`
+- `POST /api/v1/registry/administrative/units/{unitId}/move`
+- `POST /api/v1/registry/lifecycle/ministries/{organizationId}`
+- `POST /api/v1/registry/lifecycle/institutions/{organizationId}`
+- `GET /api/v1/registry/audit`
+- `GET /api/v1/admin/institutions/search`
+- `GET /api/v1/admin/institutions/{institutionId}/audit`
 
-All writes are authenticated, role-gated, validated server-side, and audited. The registry does not accept caller-supplied actor IDs or status values.
+All writes are authenticated, role-gated, validated server-side and audited. Institutional tenant data and operational records are not exposed through national registry endpoints.
