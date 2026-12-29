@@ -72,15 +72,15 @@ public sealed class CountryRegistryTests : IClassFixture<NegApiFactory>
         var ministryId = ministryPayload.RootElement.GetProperty("id").GetGuid();
 
         var submitted = await client.PostAsJsonAsync(
-            $"/api/v1/registry/ministries/{ministryId}/lifecycle",
+            $"/api/v1/registry/lifecycle/ministries/{ministryId}",
             new { action = "submit", reason = "Submit new authority for approval" });
         Assert.Equal(HttpStatusCode.OK, submitted.StatusCode);
         var approved = await client.PostAsJsonAsync(
-            $"/api/v1/registry/ministries/{ministryId}/lifecycle",
+            $"/api/v1/registry/lifecycle/ministries/{ministryId}",
             new { action = "approve", reason = "Authority registration approved" });
         Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
         var activated = await client.PostAsJsonAsync(
-            $"/api/v1/registry/ministries/{ministryId}/lifecycle",
+            $"/api/v1/registry/lifecycle/ministries/{ministryId}",
             new { action = "activate", reason = "Authority ready to operate" });
         Assert.Equal(HttpStatusCode.OK, activated.StatusCode);
 
