@@ -106,6 +106,30 @@ public sealed partial class FederationPartnerService(
         return Success(ToDto(partner), 200);
     }
 
+    public async Task<FederationOperationResult<FederationPartnerDto>> ActivatePartnerAsync(
+        Guid partnerId,
+        CancellationToken cancellationToken = default)
+    {
+        var partner = await database.FederationPartners
+            .SingleOrDefaultAsync(item => item.Id == partnerId, cancellationToken);
+        if (partner is null) return Failure<FederationPartnerDto>(404, "federation_partner_not_found");
+        if (partner.Status == FederationPartnerStatus.Active)
+            return Failure<FederationPartnerDto>(409, "federation_partner_already_active");
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var institutionIsActive = await database.EducationalInstitutions.AsNoTracking().AnyAsync(institution =>
+            institution.Id == partner.InstitutionId
+            && institution.Status == RegistryStatus.Active
+            && institution.ValidFrom <= today
+            && (institution.ValidTo == null || institution.ValidTo >= today), cancellationToken);
+        if (!institutionIsActive)
+            return Failure<FederationPartnerDto>(409, "partner_institution_not_active");
+        partner.Status = FederationPartnerStatus.Active;
+        partner.UpdatedAt = DateTimeOffset.UtcNow;
+        partner.Version = Guid.NewGuid();
+        await database.SaveChangesAsync(cancellationToken);
+        return Success(ToDto(partner), 200);
+    }
+
     public async Task<FederationOperationResult<FederationPartnerSecretDto>> RotateSecretAsync(
         Guid partnerId,
         CancellationToken cancellationToken = default)
