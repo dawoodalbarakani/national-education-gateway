@@ -29,6 +29,7 @@ public static class MultiFactorAuthenticationEndpoints
         group.MapPost("/2fa/authenticator-key", async (
             ClaimsPrincipal principal,
             UserManager<NegUser> users,
+            SignInManager<NegUser> signInManager,
             IConfiguration configuration) =>
         {
             var user = await users.GetUserAsync(principal);
@@ -42,6 +43,7 @@ public static class MultiFactorAuthenticationEndpoints
             {
                 var reset = await users.ResetAuthenticatorKeyAsync(user);
                 if (!reset.Succeeded) return Results.Problem(statusCode: 500);
+                await signInManager.RefreshSignInAsync(user);
                 key = await users.GetAuthenticatorKeyAsync(user);
             }
 
