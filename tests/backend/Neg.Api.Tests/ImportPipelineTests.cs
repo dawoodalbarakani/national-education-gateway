@@ -307,6 +307,14 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
             await database.SaveChangesAsync();
         }
 
+        var cannotCreateHigherClassification = await service.CreateBatchAsync(actor, seed.InstitutionId,
+            new CreateImportBatchRequest(
+                "sis-alpha", "learner.enrollment", "1.0", 3, ImportMode.CreateOnly,
+                "import-idempotency-0031",
+                [Row("ENR-031", """{"externalReference":"ENR-031","learnerReference":"PSEUDO-ABCD5678","termCode":"TERM-01","courseCode":"COURSE-01","status":"active"}""")]),
+            "neg020-clearance-create");
+        Assert.Equal(403, cannotCreateHigherClassification.StatusCode);
+
         var forbiddenDetails = await service.GetBatchAsync(actor, seed.InstitutionId,
             sensitive.Data!.Batch.Id, "neg020-sensitive-read");
         Assert.Equal(403, forbiddenDetails.StatusCode);
