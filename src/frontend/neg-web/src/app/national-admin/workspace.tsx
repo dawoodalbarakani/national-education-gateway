@@ -24,8 +24,8 @@ type AuditEvent = {
   id: string;
   action: string;
   actorUserId: string;
-  previousStatus?: string | null;
-  newStatus?: string | null;
+  previousStatus?: string | number | null;
+  newStatus?: string | number | null;
   reasonCode?: string | null;
   reason?: string | null;
   correlationId?: string | null;
