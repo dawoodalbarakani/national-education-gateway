@@ -26,7 +26,7 @@ public sealed partial class FederationPartnerService(
             .Where(scope => !string.IsNullOrWhiteSpace(scope))
             .Select(scope => scope.Trim())
             .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal)
+            .OrderBy(scope => scope, StringComparer.Ordinal)
             .ToArray();
 
         if (request.InstitutionId == Guid.Empty || code is null || !PartnerCodeRegex().IsMatch(code)
