@@ -118,6 +118,10 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<Guid>("InstitutionId");
             entity.Property<InstitutionMembershipStatus>("Status").HasColumnType("integer");
             entity.Property<Guid>("UserId");
+            entity.Property<DateTimeOffset>("ValidFrom").HasColumnType("timestamp with time zone");
+            entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<DateTimeOffset?>("RevokedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid?>("RevokedByUserId");
             entity.HasKey("Id");
             entity.HasAlternateKey("Id", "InstitutionId");
             entity.HasIndex("InstitutionId", "Status");
@@ -127,6 +131,25 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
                 table.HasCheckConstraint("CK_InstitutionMemberships_ClearanceLevel",
                     "\"ClearanceLevel\" >= 0 AND \"ClearanceLevel\" <= 4");
             });
+        });
+
+        modelBuilder.Entity<InstitutionMembershipLifecycleEvent>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<Guid>("ActorUserId");
+            entity.Property<string>("CorrelationId").HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("EventType").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property<Guid>("InstitutionId");
+            entity.Property<Guid>("MembershipId");
+            entity.Property<DateTimeOffset>("OccurredAt").HasColumnType("timestamp with time zone");
+            entity.Property<InstitutionMembershipStatus?>("PreviousStatus").HasColumnType("integer");
+            entity.Property<string>("Reason").HasMaxLength(256).HasColumnType("character varying(256)");
+            entity.Property<string>("ReasonCode").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<InstitutionMembershipStatus>("NewStatus").HasColumnType("integer");
+            entity.HasKey("Id");
+            entity.HasIndex("ActorUserId", "OccurredAt");
+            entity.HasIndex("InstitutionId", "MembershipId", "OccurredAt");
+            entity.ToTable("InstitutionMembershipLifecycleEvents");
         });
 
         modelBuilder.Entity<InstitutionRole>(entity =>
@@ -187,6 +210,12 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity<InstitutionMembership>()
             .HasOne<NegUser>().WithMany().HasForeignKey("UserId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<InstitutionMembershipLifecycleEvent>()
+            .HasOne<InstitutionMembership>().WithMany()
+            .HasForeignKey("MembershipId", "InstitutionId")
+            .HasPrincipalKey("Id", "InstitutionId")
             .OnDelete(DeleteBehavior.Restrict).IsRequired();
 
         modelBuilder.Entity<MembershipRole>()
