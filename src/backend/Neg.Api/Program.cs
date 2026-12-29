@@ -174,6 +174,10 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddAuthorization();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<InstitutionTenantContext>();
+builder.Services.AddScoped<IInstitutionTenantContext>(services =>
+    services.GetRequiredService<InstitutionTenantContext>());
 builder.Services.AddScoped<IInstitutionAuthorizationService, InstitutionAuthorizationService>();
 builder.Services.AddScoped<IInstitutionMembershipService, InstitutionMembershipService>();
 builder.Services.AddScoped<IAuthorizationHandler, InstitutionPermissionHandler>();
@@ -198,6 +202,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
+app.UseMiddleware<InstitutionTenantContextMiddleware>();
 app.Use(async (context, next) =>
 {
     var privilegedRoles = context.RequestServices.GetRequiredService<IConfiguration>()
