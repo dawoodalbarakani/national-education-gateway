@@ -167,6 +167,27 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
             await federationAuditMutation.CommitAsync();
         }
 
+        await using (var connectorDeleteTransaction = await connection.BeginTransactionAsync())
+        {
+            await SetTenantAsync(connection, connectorDeleteTransaction, tenantA);
+            await using var deleteConnector = new NpgsqlCommand(
+                "DELETE FROM \"IntegrationConnectors\" WHERE \"InstitutionId\" = @tenant",
+                connection, connectorDeleteTransaction);
+            deleteConnector.Parameters.AddWithValue("tenant", tenantA);
+            Assert.Equal(0, await deleteConnector.ExecuteNonQueryAsync());
+            await using var mutateConnectorHealth = new NpgsqlCommand(
+                "UPDATE \"ConnectorHealthEvents\" SET \"Details\" = 'tampered' WHERE \"InstitutionId\" = @tenant",
+                connection, connectorDeleteTransaction);
+            mutateConnectorHealth.Parameters.AddWithValue("tenant", tenantA);
+            Assert.Equal(0, await mutateConnectorHealth.ExecuteNonQueryAsync());
+            await using var mutateConnectorAudit = new NpgsqlCommand(
+                "UPDATE \"ConnectorAuditEvents\" SET \"ReasonCode\" = 'tampered' WHERE \"InstitutionId\" = @tenant",
+                connection, connectorDeleteTransaction);
+            mutateConnectorAudit.Parameters.AddWithValue("tenant", tenantA);
+            Assert.Equal(0, await mutateConnectorAudit.ExecuteNonQueryAsync());
+            await connectorDeleteTransaction.CommitAsync();
+        }
+
         await using (var transaction = await connection.BeginTransactionAsync())
         {
             await SetTenantAsync(connection, transaction, tenantA);
