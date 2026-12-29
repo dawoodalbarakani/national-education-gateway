@@ -158,6 +158,7 @@ export default function NationalAdminWorkspace() {
           <p className={styles.navHeading}>مساحة العمل</p>
           <a className={styles.navLinkActive} href="#overview" aria-current="page"><span className={styles.navNumber}>01</span>نظرة عامة</a>
           <a className={styles.navLink} href="#institutions"><span className={styles.navNumber}>02</span>المؤسسات التعليمية</a>
+          <a className={styles.navLink} href="/national-admin/hierarchy"><span className={styles.navNumber}>03</span>التسلسل الإداري</a>
         </nav>
         <div className={styles.sidebarFooter}><span className={styles.environmentDot} aria-hidden="true" />بيئة وطنية مستقلة</div>
       </aside>
