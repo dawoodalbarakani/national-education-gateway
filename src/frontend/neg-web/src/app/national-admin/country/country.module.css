@@ -1,0 +1,32 @@
+.shell{min-height:100vh;background:#f4f6fa;color:#17243a;padding:clamp(1.25rem,3vw,3rem);display:grid;align-content:start;gap:1.25rem;direction:rtl}
+.header,.panelHeading{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.header{max-width:76rem;width:100%;margin:0 auto}
+.header h1{margin:.45rem 0;font-size:clamp(1.6rem,3vw,2.2rem)}
+.back{color:#34547f;text-decoration:none;font-size:.85rem}
+.eyebrow{margin:0;color:#63738d;font-size:.78rem}
+.intro{max-width:58rem;color:#586a84;line-height:1.9;margin:.5rem 0 0}
+.panel{width:100%;max-width:76rem;margin:0 auto;background:#fff;border:1px solid #dbe3ef;border-radius:1rem;padding:clamp(1.1rem,2.5vw,1.75rem)}
+.panelHeading{margin-bottom:1rem}
+.panelHeading h2{margin:.35rem 0;font-size:1.25rem}
+.secondary,.primary{border:0;border-radius:.65rem;padding:.7rem 1rem;font:inherit;cursor:pointer}
+.secondary{background:#fff;border:1px solid #d7dfeb;color:#405574}
+.primary{background:#234a78;color:#fff;justify-self:start}
+.secondary:disabled,.primary:disabled{opacity:.55;cursor:not-allowed}
+.status,.pending{display:inline-block;border-radius:999px;padding:.35rem .65rem;font-size:.8rem}
+.status{background:#e9f5ee;color:#246b48}
+.pending{background:#fff4dc;color:#855c13}
+.details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:1.25rem 0}
+.details div{background:#f8fafc;border-radius:.6rem;padding:.85rem;min-width:0}
+.details dt{color:#63738d;font-size:.76rem}
+.details dd{margin:.4rem 0 0;font-size:.9rem;overflow-wrap:anywhere}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1.25rem}
+.form label{display:grid;gap:.4rem;color:#405574;font-size:.85rem}
+.form input,.form select{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:.55rem;padding:.75rem;background:#fff;color:#17243a;font:inherit}
+.wide,.hint{grid-column:1/-1}
+.hint,.muted{color:#63738d;line-height:1.85;font-size:.88rem}
+.hint{margin:.25rem 0}
+.error,.notice{width:100%;max-width:76rem;margin:0 auto;padding:.85rem 1rem;border-radius:.65rem}
+.error{background:#fff0f0;color:#9b2c2c}
+.notice{background:#edf8f2;color:#246b48}
+.footer{max-width:76rem;width:100%;margin:0 auto;color:#63738d;font-size:.78rem;padding:.5rem}
+@media(max-width:650px){.header,.panelHeading{align-items:stretch;flex-direction:column}.details,.form{grid-template-columns:1fr}.wide,.hint{grid-column:auto}}
