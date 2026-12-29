@@ -54,6 +54,7 @@ public sealed record ImportAttemptDto(
     ImportAttemptOutcome Outcome,
     string? ErrorCode,
     string? Message,
+    string? CorrelationId,
     DateTimeOffset StartedAt,
     DateTimeOffset CompletedAt);
 
