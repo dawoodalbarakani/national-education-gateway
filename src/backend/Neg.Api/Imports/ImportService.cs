@@ -292,6 +292,7 @@ public sealed partial class ImportService(
                         Id = Guid.NewGuid(),
                         InstitutionId = institutionId,
                         DataDomain = batch.DataDomain,
+                        Classification = batch.Classification,
                         RecordKey = record.RecordKey,
                         PayloadHash = record.PayloadHash,
                         PayloadJson = record.PayloadJson,
@@ -321,6 +322,7 @@ public sealed partial class ImportService(
                 }
                 else
                 {
+                    existing.Classification = batch.Classification;
                     existing.PayloadHash = record.PayloadHash;
                     existing.PayloadJson = record.PayloadJson;
                     existing.SourceSystem = batch.SourceSystem;
