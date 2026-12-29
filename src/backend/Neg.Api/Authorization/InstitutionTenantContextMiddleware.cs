@@ -11,7 +11,7 @@ public sealed class InstitutionTenantContextMiddleware(RequestDelegate next)
     public async Task InvokeAsync(
         HttpContext context,
         InstitutionTenantContext tenantContext,
-        NegDbContext database,
+        IServiceProvider services,
         CancellationToken cancellationToken)
     {
         var routeValue = context.GetRouteValue("institutionId")?.ToString();
@@ -34,6 +34,7 @@ public sealed class InstitutionTenantContextMiddleware(RequestDelegate next)
             return;
         }
 
+        var database = services.GetRequiredService<NegDbContext>();
         var now = DateTimeOffset.UtcNow;
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var hasActiveInstitution = await database.EducationalInstitutions
