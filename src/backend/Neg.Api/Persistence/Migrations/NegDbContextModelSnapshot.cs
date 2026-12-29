@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Neg.Api.Identity;
+using Neg.Api.Federation;
 using Neg.Api.Authorization;
 using Neg.Api.Registry;
 using Neg.Api.Persistence;
@@ -457,6 +458,93 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.ToTable("DataSharingAuditEvents");
         });
 
+        modelBuilder.Entity<FederationPartner>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<string>("AllowedScopes").IsRequired().HasMaxLength(256).HasColumnType("character varying(256)");
+            entity.Property<string>("ClientId").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("ClientSecretHash").IsRequired().HasMaxLength(512).HasColumnType("character varying(512)");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<string>("DisplayName").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+            entity.Property<Guid>("InstitutionId");
+            entity.Property<string>("PartnerCode").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property<FederationPartnerStatus>("Status").HasColumnType("integer");
+            entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("Version").IsConcurrencyToken();
+            entity.HasKey("Id");
+            entity.HasIndex("ClientId").IsUnique();
+            entity.HasIndex("InstitutionId");
+            entity.HasIndex("PartnerCode").IsUnique();
+            entity.ToTable("FederationPartners");
+        });
+
+        modelBuilder.Entity<FederationAccessToken>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<DateTimeOffset>("ExpiresAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("PartnerId");
+            entity.Property<DateTimeOffset?>("RevokedAt").HasColumnType("timestamp with time zone");
+            entity.Property<string>("Scopes").IsRequired().HasMaxLength(256).HasColumnType("character varying(256)");
+            entity.Property<string>("TokenHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.HasKey("Id");
+            entity.HasIndex("PartnerId", "ExpiresAt");
+            entity.HasIndex("TokenHash").IsUnique();
+            entity.ToTable("FederationAccessTokens");
+        });
+
+        modelBuilder.Entity<FederationExchangeRecord>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<int>("Classification");
+            entity.Property<string>("ContractVersion").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property<string>("CorrelationId").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<Guid>("DestinationInstitutionId");
+            entity.Property<string>("DataDomain").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("IdempotencyKey").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)");
+            entity.Property<Guid>("PartnerId");
+            entity.Property<Guid>("PolicyId");
+            entity.Property<string>("PayloadHash").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("PayloadJson").IsRequired().HasColumnType("jsonb");
+            entity.Property<string>("PayloadSchemaVersion").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)");
+            entity.Property<string>("Purpose").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<int>("RetentionDays");
+            entity.Property<DateTimeOffset>("ReceivedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("SourceInstitutionId");
+            entity.Property<FederationExchangeStatus>("Status").HasColumnType("integer");
+            entity.HasKey("Id");
+            entity.HasIndex("DestinationInstitutionId", "ReceivedAt");
+            entity.HasIndex("PartnerId", "IdempotencyKey").IsUnique();
+            entity.HasIndex("PolicyId");
+            entity.HasIndex("SourceInstitutionId", "ReceivedAt");
+            entity.ToTable("FederationExchangeRecords", table =>
+            {
+                table.HasCheckConstraint("CK_FederationExchangeRecords_Retention",
+                    "\"RetentionDays\" >= 1 AND \"RetentionDays\" <= 3650");
+                table.HasCheckConstraint("CK_FederationExchangeRecords_Classification",
+                    "\"Classification\" BETWEEN 1 AND 4");
+            });
+        });
+
+        modelBuilder.Entity<FederationExchangeAuditEvent>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<string>("Action").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property<string>("CorrelationId").HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<Guid>("DestinationInstitutionId");
+            entity.Property<Guid?>("ExchangeId");
+            entity.Property<DateTimeOffset>("OccurredAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("PartnerId");
+            entity.Property<string>("ReasonCode").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<Guid>("SourceInstitutionId");
+            entity.HasKey("Id");
+            entity.HasIndex("DestinationInstitutionId", "OccurredAt");
+            entity.HasIndex("ExchangeId");
+            entity.HasIndex("PartnerId");
+            entity.HasIndex("SourceInstitutionId", "OccurredAt");
+            entity.ToTable("FederationExchangeAuditEvents");
+        });
+
         modelBuilder.Entity<MinistryAuthority>()
             .HasOne<MinistryAuthority>().WithMany()
             .HasForeignKey("MergedIntoId")
@@ -575,6 +663,56 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             .HasOne<InstitutionDataSharingPolicy>().WithMany()
             .HasForeignKey("PolicyId")
             .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<FederationPartner>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("InstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<FederationAccessToken>()
+            .HasOne<FederationPartner>().WithMany()
+            .HasForeignKey("PartnerId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<FederationExchangeRecord>()
+            .HasOne<FederationPartner>().WithMany()
+            .HasForeignKey("PartnerId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<FederationExchangeRecord>()
+            .HasOne<InstitutionDataSharingPolicy>().WithMany()
+            .HasForeignKey("PolicyId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<FederationExchangeRecord>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("SourceInstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<FederationExchangeRecord>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("DestinationInstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<FederationExchangeAuditEvent>()
+            .HasOne<FederationExchangeRecord>().WithMany()
+            .HasForeignKey("ExchangeId")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<FederationExchangeAuditEvent>()
+            .HasOne<FederationPartner>().WithMany()
+            .HasForeignKey("PartnerId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<FederationExchangeAuditEvent>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("SourceInstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<FederationExchangeAuditEvent>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("DestinationInstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
 
         modelBuilder.Entity<IdentityRoleClaim<Guid>>()
             .HasOne<IdentityRole<Guid>>().WithMany().HasForeignKey("RoleId").OnDelete(DeleteBehavior.Cascade).IsRequired();

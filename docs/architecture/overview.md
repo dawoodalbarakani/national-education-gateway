@@ -52,3 +52,8 @@ The country deployment also owns its educational institution registry: instituti
 ## Organization lifecycle
 
 Ministry authorities and educational institutions follow a governed lifecycle (draft, approval, activation, suspension, merge, and closure). Lifecycle transitions are role/MFA protected, concurrency-versioned, and audited; merge targets remain explicitly linked rather than deleted. See [organization lifecycle governance](../security/organization-lifecycle.md).
+
+
+## Federation boundary
+
+The country deployment exposes a versioned Federation Hub boundary for explicitly authorized institution-to-institution exchanges. Each federation partner is a machine identity bound to its destination institution; every payload must pass a current owner-approved data-sharing policy and a strict versioned payload contract. Federation exchange records and audit events are protected by source/destination RLS. The hub does not introduce a shared cross-country database or global institution directory. See [Federation Hub security and API contracts](../security/federation-hub.md) and [OpenAPI contract v1](../openapi/federation-v1.yaml).

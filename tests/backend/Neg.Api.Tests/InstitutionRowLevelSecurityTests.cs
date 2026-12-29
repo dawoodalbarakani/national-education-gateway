@@ -4,6 +4,7 @@ using Neg.Api.Authorization;
 using Neg.Api.Identity;
 using Neg.Api.Persistence;
 using Neg.Api.Registry;
+using Neg.Api.Federation;
 using Npgsql;
 
 namespace Neg.Api.Tests;
@@ -21,7 +22,9 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
         "AuthorizationDecisionAudits",
         "InstitutionDataSharingPolicies",
         "DataSharingRequests",
-        "DataSharingAuditEvents"
+        "DataSharingAuditEvents",
+        "FederationExchangeRecords",
+        "FederationExchangeAuditEvents"
     ];
 
     private readonly NegApiFactory _factory;
@@ -59,17 +62,25 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
             policyCommand.Parameters.AddWithValue("table", table);
             Assert.True((bool)(await policyCommand.ExecuteScalarAsync())!, $"{table} must ENABLE and FORCE RLS.");
 
+            var selectPolicy = table.StartsWith("Federation", StringComparison.Ordinal)
+                ? "federation_tenant_select"
+                : "institution_tenant_isolation";
             await using var definitionCommand = new NpgsqlCommand(
                 "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
-                "AND tablename = @table AND policyname = 'institution_tenant_isolation'", connection);
+                "AND tablename = @table AND policyname = @policy", connection);
             definitionCommand.Parameters.AddWithValue("table", table);
+            definitionCommand.Parameters.AddWithValue("policy", selectPolicy);
             Assert.Equal(1L, (long)(await definitionCommand.ExecuteScalarAsync())!);
-            if (table == "DataSharingAuditEvents")
+            if (table is "DataSharingAuditEvents" or "FederationExchangeRecords" or "FederationExchangeAuditEvents")
             {
+                var insertPolicy = table.StartsWith("Federation", StringComparison.Ordinal)
+                    ? "federation_tenant_insert"
+                    : "institution_tenant_insert";
                 await using var insertPolicyCommand = new NpgsqlCommand(
                     "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
-                    "AND tablename = @table AND policyname = 'institution_tenant_insert'", connection);
+                    "AND tablename = @table AND policyname = @policy", connection);
                 insertPolicyCommand.Parameters.AddWithValue("table", table);
+                insertPolicyCommand.Parameters.AddWithValue("policy", insertPolicy);
                 Assert.Equal(1L, (long)(await insertPolicyCommand.ExecuteScalarAsync())!);
             }
 
@@ -115,6 +126,28 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
             mutateAudit.Parameters.AddWithValue("tenant", tenantA);
             Assert.Equal(0, await mutateAudit.ExecuteNonQueryAsync());
             await auditMutationTransaction.CommitAsync();
+        }
+
+        await using (var federationRecordMutation = await connection.BeginTransactionAsync())
+        {
+            await SetTenantAsync(connection, federationRecordMutation, tenantA);
+            await using var mutateFederationRecord = new NpgsqlCommand(
+                "UPDATE \"FederationExchangeRecords\" SET \"Purpose\" = 'tampered' WHERE \"SourceInstitutionId\" = @tenant",
+                connection, federationRecordMutation);
+            mutateFederationRecord.Parameters.AddWithValue("tenant", tenantA);
+            Assert.Equal(0, await mutateFederationRecord.ExecuteNonQueryAsync());
+            await federationRecordMutation.CommitAsync();
+        }
+
+        await using (var federationAuditMutation = await connection.BeginTransactionAsync())
+        {
+            await SetTenantAsync(connection, federationAuditMutation, tenantA);
+            await using var mutateFederationAudit = new NpgsqlCommand(
+                "UPDATE \"FederationExchangeAuditEvents\" SET \"ReasonCode\" = 'tampered' WHERE \"SourceInstitutionId\" = @tenant",
+                connection, federationAuditMutation);
+            mutateFederationAudit.Parameters.AddWithValue("tenant", tenantA);
+            Assert.Equal(0, await mutateFederationAudit.ExecuteNonQueryAsync());
+            await federationAuditMutation.CommitAsync();
         }
 
         await using (var transaction = await connection.BeginTransactionAsync())
@@ -275,6 +308,54 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
             PolicyId = sharingPolicyId,
             Version = Guid.NewGuid()
         });
+        var federationPartnerId = Guid.NewGuid();
+        var federationExchangeId = Guid.NewGuid();
+        database.FederationPartners.Add(new FederationPartner
+        {
+            Id = federationPartnerId,
+            InstitutionId = tenantB,
+            PartnerCode = "RLS-FEDERATION",
+            DisplayName = "RLS Federation Test Partner",
+            ClientId = "neg_rls_test_client",
+            ClientSecretHash = "test-hash-not-used-for-authentication",
+            AllowedScopes = "exchange:submit exchange:read",
+            Status = FederationPartnerStatus.Active,
+            CreatedAt = now,
+            UpdatedAt = now,
+            Version = Guid.NewGuid()
+        });
+        database.FederationExchangeRecords.Add(new FederationExchangeRecord
+        {
+            Id = federationExchangeId,
+            PartnerId = federationPartnerId,
+            PolicyId = sharingPolicyId,
+            SourceInstitutionId = tenantA,
+            DestinationInstitutionId = tenantB,
+            ContractVersion = "1.0",
+            PayloadSchemaVersion = "1.0",
+            DataDomain = "student.transfer",
+            Purpose = "student-transfer",
+            Classification = (int)DataClassification.Restricted,
+            RetentionDays = 30,
+            IdempotencyKey = "rls-test-idempotency-001",
+            PayloadHash = new string('A', 64),
+            PayloadJson = "{\"studentReference\":\"PSEUDO1234\",\"sendingInstitutionCode\":\"SRC001\",\"receivingInstitutionCode\":\"DST001\",\"transferEffectiveDate\":\"2026-12-29\"}",
+            Status = FederationExchangeStatus.Accepted,
+            ReceivedAt = now,
+            CorrelationId = "rls-test-correlation"
+        });
+        database.FederationExchangeAuditEvents.Add(new FederationExchangeAuditEvent
+        {
+            Id = Guid.NewGuid(),
+            ExchangeId = federationExchangeId,
+            PartnerId = federationPartnerId,
+            SourceInstitutionId = tenantA,
+            DestinationInstitutionId = tenantB,
+            Action = "accepted",
+            ReasonCode = "rls_test",
+            OccurredAt = now
+        });
+
         database.DataSharingAuditEvents.Add(new DataSharingAuditEvent
         {
             Id = Guid.NewGuid(),

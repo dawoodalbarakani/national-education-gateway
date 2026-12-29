@@ -1,0 +1,611 @@
+openapi: 3.1.0
+info:
+  title: NEG Federation Hub API
+  version: 1.0.0
+  description: >-
+    Versioned service-to-service federation contract. Every request under
+    /api/v1/federation requires X-NEG-Contract-Version: "1.0".
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: neg.example.gov
+security:
+  - federationBearer: []
+paths:
+  /api/v1/registry/federation/partners:
+    post:
+      operationId: createFederationPartner
+      security:
+        - negSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePartnerRequest'
+      responses:
+        '201':
+          description: Partner created; client secret is returned once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerSecret'
+        '403':
+          description: Requires PlatformAdministrator or CountryAdministrator with MFA.
+    get:
+      operationId: listFederationPartners
+      security:
+        - negSession: []
+      responses:
+        '200':
+          description: Sanitized partner metadata; secret hashes are never returned.
+  /api/v1/registry/federation/partners/{partnerId}/suspend:
+    post:
+      operationId: suspendFederationPartner
+      security:
+        - negSession: []
+      parameters:
+    PartnerId:
+      name: partnerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        - $ref: '#/components/parameters/PartnerId'
+      responses:
+        '200':
+          description: Partner suspended and active access tokens revoked.
+  /api/v1/registry/federation/partners/{partnerId}/activate:
+    post:
+      operationId: activateFederationPartner
+      security:
+        - negSession: []
+      parameters:
+        - $ref: '#/components/parameters/PartnerId'
+      responses:
+        '200':
+          description: Partner reactivated if its institution is active; revoked tokens remain invalid.
+  /api/v1/registry/federation/partners/{partnerId}/rotate-secret:
+    post:
+      operationId: rotateFederationPartnerSecret
+      security:
+        - negSession: []
+      parameters:
+        - $ref: '#/components/parameters/PartnerId'
+      responses:
+        '200':
+          description: New client secret returned once; all active access tokens revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerSecret'
+  /api/v1/federation/token:
+    post:
+      operationId: issueFederationToken
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ContractVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: Short-lived bearer token; the client secret is never returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Invalid or suspended partner credentials.
+        '426':
+          description: Unsupported contract version.
+  /api/v1/federation/contracts:
+    get:
+      operationId: getFederationContractCatalog
+      parameters:
+        - $ref: '#/components/parameters/ContractVersion'
+      responses:
+        '200':
+          description: Supported contract and payload schema versions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractCatalog'
+        '401':
+          description: Missing or invalid bearer token.
+        '403':
+          description: Partner lacks contracts:read scope.
+  /api/v1/federation/exchanges:
+    post:
+      operationId: submitFederationExchange
+      parameters:
+        - $ref: '#/components/parameters/ContractVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExchangeRequest'
+      responses:
+        '202':
+          description: Exchange accepted under an active sharing policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeReceipt'
+        '400':
+          description: Invalid exchange envelope.
+        '401':
+          description: Missing, invalid, expired, or revoked bearer token.
+        '403':
+          description: Missing scope or no active owner-approved sharing policy.
+        '409':
+          description: Idempotency key reused with a different payload.
+        '422':
+          description: Payload schema or classification requirement failed.
+        '426':
+          description: Unsupported contract version.
+  /api/v1/federation/exchanges/{exchangeId}:
+    get:
+      operationId: getFederationExchange
+      parameters:
+        - $ref: '#/components/parameters/ContractVersion'
+        - name: exchangeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Validated exchange payload for the destination institution.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exchange'
+        '401':
+          description: Missing or invalid bearer token.
+        '403':
+          description: Missing scope or the sharing policy is no longer active.
+        '404':
+          description: Exchange is not visible to this partner.
+        '410':
+          description: Approved payload retention period has elapsed.
+components:
+  securitySchemes:
+    negSession:
+      type: apiKey
+      in: cookie
+      name: __Host-NEG.Auth
+    federationBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  parameters:
+    ContractVersion:
+      name: X-NEG-Contract-Version
+      in: header
+      required: true
+      schema:
+        type: string
+        const: "1.0"
+  schemas:
+    CreatePartnerRequest:
+      type: object
+      additionalProperties: false
+      required: [institutionId, partnerCode, displayName, scopes]
+      properties:
+        institutionId:
+          type: string
+          format: uuid
+        partnerCode:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_-]{2,31}      type: object
+      additionalProperties: false
+      required: [clientId, clientSecret]
+      properties:
+        clientId:
+          type: string
+        clientSecret:
+          type: string
+          writeOnly: true
+    TokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn, scopes]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          const: Bearer
+        expiresIn:
+          type: integer
+          const: 900
+        scopes:
+          type: array
+          items:
+            type: string
+    ExchangeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - sourceInstitutionId
+        - dataDomain
+        - purpose
+        - classification
+        - retentionDays
+        - payloadSchemaVersion
+        - idempotencyKey
+        - payload
+      properties:
+        sourceInstitutionId:
+          type: string
+          format: uuid
+        dataDomain:
+          type: string
+          enum: [student.transfer, institution.profile]
+        purpose:
+          type: string
+          enum: [student-transfer, institution-registry-sync]
+        classification:
+          type: integer
+          minimum: 1
+          maximum: 4
+        retentionDays:
+          type: integer
+          minimum: 1
+          maximum: 3650
+        payloadSchemaVersion:
+          type: string
+          const: "1.0"
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 128
+        payload:
+          oneOf:
+            - $ref: '#/components/schemas/StudentTransferPayload'
+            - $ref: '#/components/schemas/InstitutionProfilePayload'
+    StudentTransferPayload:
+      type: object
+      additionalProperties: false
+      required: [studentReference, sendingInstitutionCode, receivingInstitutionCode, transferEffectiveDate]
+      properties:
+        studentReference:
+          type: string
+          minLength: 8
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]+$'
+        sendingInstitutionCode:
+          type: string
+          minLength: 3
+          maxLength: 32
+        receivingInstitutionCode:
+          type: string
+          minLength: 3
+          maxLength: 32
+        transferEffectiveDate:
+          type: string
+          format: date
+    InstitutionProfilePayload:
+      type: object
+      additionalProperties: false
+      required: [institutionCode, officialName, institutionTypeKey, administrativeUnitCode, status]
+      properties:
+        institutionCode:
+          type: string
+          minLength: 3
+          maxLength: 32
+        officialName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        institutionTypeKey:
+          type: string
+          minLength: 2
+          maxLength: 48
+        administrativeUnitCode:
+          type: string
+          minLength: 2
+          maxLength: 32
+        status:
+          type: string
+          enum: [active, suspended, archived]
+    ExchangeReceipt:
+      type: object
+      required: [exchangeId, status, receivedAt, payloadHash, contractVersion]
+      properties:
+        exchangeId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          const: Accepted
+        receivedAt:
+          type: string
+          format: date-time
+        payloadHash:
+          type: string
+          pattern: '^[A-F0-9]{64}$'
+        contractVersion:
+          type: string
+          const: "1.0"
+    Exchange:
+      allOf:
+        - $ref: '#/components/schemas/ExchangeReceipt'
+        - type: object
+          required: [sourceInstitutionId, destinationInstitutionId, dataDomain, purpose, classification, retentionDays, payloadSchemaVersion, payload]
+          properties:
+            sourceInstitutionId:
+              type: string
+              format: uuid
+            destinationInstitutionId:
+              type: string
+              format: uuid
+            dataDomain:
+              type: string
+            purpose:
+              type: string
+            classification:
+              type: integer
+            retentionDays:
+              type: integer
+            payloadSchemaVersion:
+              type: string
+            payload:
+              type: object
+    ContractCatalog:
+      type: object
+      required: [currentVersion, supportedVersions, deprecationPolicy, payloadContracts]
+      properties:
+        currentVersion:
+          type: string
+        supportedVersions:
+          type: array
+          items:
+            type: string
+        deprecationPolicy:
+          type: string
+        payloadContracts:
+          type: array
+          items:
+            type: object
+            required: [dataDomain, schemaVersion, classificationRequirement, description]
+            properties:
+              dataDomain:
+                type: string
+              schemaVersion:
+                type: string
+              classificationRequirement:
+                type: string
+              description:
+                type: string
+
+        displayName:
+          type: string
+          maxLength: 160
+        scopes:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: ['exchange:submit', 'exchange:read', 'contracts:read']
+    PartnerSecret:
+      type: object
+      required: [partner, clientSecret]
+      properties:
+        partner:
+          type: object
+          required: [id, institutionId, partnerCode, displayName, clientId, scopes, status, createdAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            institutionId:
+              type: string
+              format: uuid
+            partnerCode:
+              type: string
+            displayName:
+              type: string
+            clientId:
+              type: string
+            scopes:
+              type: array
+              items:
+                type: string
+            status:
+              type: integer
+            createdAt:
+              type: string
+              format: date-time
+        clientSecret:
+          type: string
+          writeOnly: true
+    TokenRequest:
+      type: object
+      additionalProperties: false
+      required: [clientId, clientSecret]
+      properties:
+        clientId:
+          type: string
+        clientSecret:
+          type: string
+          writeOnly: true
+    TokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn, scopes]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          const: Bearer
+        expiresIn:
+          type: integer
+          const: 900
+        scopes:
+          type: array
+          items:
+            type: string
+    ExchangeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - sourceInstitutionId
+        - dataDomain
+        - purpose
+        - classification
+        - retentionDays
+        - payloadSchemaVersion
+        - idempotencyKey
+        - payload
+      properties:
+        sourceInstitutionId:
+          type: string
+          format: uuid
+        dataDomain:
+          type: string
+          enum: [student.transfer, institution.profile]
+        purpose:
+          type: string
+          enum: [student-transfer, institution-registry-sync]
+        classification:
+          type: integer
+          minimum: 1
+          maximum: 4
+        retentionDays:
+          type: integer
+          minimum: 1
+          maximum: 3650
+        payloadSchemaVersion:
+          type: string
+          const: "1.0"
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 128
+        payload:
+          oneOf:
+            - $ref: '#/components/schemas/StudentTransferPayload'
+            - $ref: '#/components/schemas/InstitutionProfilePayload'
+    StudentTransferPayload:
+      type: object
+      additionalProperties: false
+      required: [studentReference, sendingInstitutionCode, receivingInstitutionCode, transferEffectiveDate]
+      properties:
+        studentReference:
+          type: string
+          minLength: 8
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]+$'
+        sendingInstitutionCode:
+          type: string
+          minLength: 3
+          maxLength: 32
+        receivingInstitutionCode:
+          type: string
+          minLength: 3
+          maxLength: 32
+        transferEffectiveDate:
+          type: string
+          format: date
+    InstitutionProfilePayload:
+      type: object
+      additionalProperties: false
+      required: [institutionCode, officialName, institutionTypeKey, administrativeUnitCode, status]
+      properties:
+        institutionCode:
+          type: string
+          minLength: 3
+          maxLength: 32
+        officialName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        institutionTypeKey:
+          type: string
+          minLength: 2
+          maxLength: 48
+        administrativeUnitCode:
+          type: string
+          minLength: 2
+          maxLength: 32
+        status:
+          type: string
+          enum: [active, suspended, archived]
+    ExchangeReceipt:
+      type: object
+      required: [exchangeId, status, receivedAt, payloadHash, contractVersion]
+      properties:
+        exchangeId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          const: Accepted
+        receivedAt:
+          type: string
+          format: date-time
+        payloadHash:
+          type: string
+          pattern: '^[A-F0-9]{64}$'
+        contractVersion:
+          type: string
+          const: "1.0"
+    Exchange:
+      allOf:
+        - $ref: '#/components/schemas/ExchangeReceipt'
+        - type: object
+          required: [sourceInstitutionId, destinationInstitutionId, dataDomain, purpose, classification, retentionDays, payloadSchemaVersion, payload]
+          properties:
+            sourceInstitutionId:
+              type: string
+              format: uuid
+            destinationInstitutionId:
+              type: string
+              format: uuid
+            dataDomain:
+              type: string
+            purpose:
+              type: string
+            classification:
+              type: integer
+            retentionDays:
+              type: integer
+            payloadSchemaVersion:
+              type: string
+            payload:
+              type: object
+    ContractCatalog:
+      type: object
+      required: [currentVersion, supportedVersions, deprecationPolicy, payloadContracts]
+      properties:
+        currentVersion:
+          type: string
+        supportedVersions:
+          type: array
+          items:
+            type: string
+        deprecationPolicy:
+          type: string
+        payloadContracts:
+          type: array
+          items:
+            type: object
+            required: [dataDomain, schemaVersion, classificationRequirement, description]
+            properties:
+              dataDomain:
+                type: string
+              schemaVersion:
+                type: string
+              classificationRequirement:
+                type: string
+              description:
+                type: string
