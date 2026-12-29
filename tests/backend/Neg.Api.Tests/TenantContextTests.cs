@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Neg.Api.Authorization;
 using Neg.Api.Identity;
 using Neg.Api.Persistence;
+using Neg.Api.Registry;
 
 namespace Neg.Api.Tests;
 
@@ -32,6 +33,7 @@ public sealed class TenantContextTests : IClassFixture<NegApiFactory>
             var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
             var user = new NegUser { Id = userId, UserName = username, Email = null };
             Assert.True((await users.CreateAsync(user, password)).Succeeded);
+            AddActiveInstitution(database, tenantA);
             database.InstitutionMemberships.Add(new InstitutionMembership
             {
                 Id = Guid.NewGuid(),
@@ -83,6 +85,7 @@ public sealed class TenantContextTests : IClassFixture<NegApiFactory>
             var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
             var user = new NegUser { Id = userId, UserName = username, Email = null };
             Assert.True((await users.CreateAsync(user, password)).Succeeded);
+            AddActiveInstitution(database, tenantId);
             database.InstitutionMemberships.Add(new InstitutionMembership
             {
                 Id = Guid.NewGuid(),
@@ -107,6 +110,41 @@ public sealed class TenantContextTests : IClassFixture<NegApiFactory>
         Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
         var response = await client.GetAsync($"/api/v1/institutions/{tenantId:D}/memberships");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private static void AddActiveInstitution(NegDbContext database, Guid institutionId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var ministry = new MinistryAuthority
+        {
+            Id = Guid.NewGuid(), Code = $"MOE-{Guid.NewGuid():N}"[..16],
+            Name = "Ministry of Education", Status = RegistryStatus.Active,
+            ValidFrom = today, CreatedAt = now, UpdatedAt = now, Version = Guid.NewGuid()
+        };
+        var type = new EducationalInstitutionType
+        {
+            Id = Guid.NewGuid(), Key = $"SCHOOL_{Guid.NewGuid():N}"[..16],
+            Name = "School", CreatedAt = now
+        };
+        database.EducationalInstitutions.Add(new EducationalInstitution
+        {
+            Id = institutionId,
+            Code = $"SCH-{Guid.NewGuid():N}"[..16],
+            OfficialName = "Tenant Context Test School",
+            DisplayName = "Tenant Test School",
+            InstitutionTypeId = type.Id,
+            MinistryAuthorityId = ministry.Id,
+            OwnershipType = InstitutionOwnershipType.Public,
+            OwnerName = "Ministry of Education",
+            Status = RegistryStatus.Active,
+            ValidFrom = today,
+            CreatedAt = now,
+            UpdatedAt = now,
+            Version = Guid.NewGuid()
+        });
+        database.MinistryAuthorities.Add(ministry);
+        database.EducationalInstitutionTypes.Add(type);
     }
 
     private async Task EnsureDatabaseAsync()
