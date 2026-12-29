@@ -186,7 +186,11 @@ components:
           type: string
           pattern: '^[A-Za-z0-9._:-]{1,128}$'
         payload:
-          type: object
+          oneOf:
+            - $ref: '#/components/schemas/InstitutionReference'
+            - $ref: '#/components/schemas/AcademicTerm'
+            - $ref: '#/components/schemas/CourseCatalogEntry'
+            - $ref: '#/components/schemas/LearnerEnrollment'
           description: Strict domain schema; max 64 KiB per row and 16 MiB per batch. Secret-like fields are rejected.
     InstitutionReference:
       type: object
