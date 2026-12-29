@@ -69,6 +69,11 @@ public sealed class AddMembershipLifecycle : Migration
             columns: new[] { "ActorUserId", "OccurredAt" });
 
         migrationBuilder.CreateIndex(
+            name: "IX_InstitutionMembershipLifecycleEvents_MembershipId_InstitutionId",
+            table: "InstitutionMembershipLifecycleEvents",
+            columns: new[] { "MembershipId", "InstitutionId" });
+
+        migrationBuilder.CreateIndex(
             name: "IX_InstitutionMembershipLifecycleEvents_InstitutionId_MembershipId_OccurredAt",
             table: "InstitutionMembershipLifecycleEvents",
             columns: new[] { "InstitutionId", "MembershipId", "OccurredAt" });
