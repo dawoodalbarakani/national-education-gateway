@@ -86,7 +86,7 @@ public sealed partial class InstitutionAuthorizationService(
             join grant in database.RolePermissions.AsNoTracking()
                 on new { assignment.RoleId, assignment.InstitutionId }
                 equals new { grant.RoleId, grant.InstitutionId }
-            where assignment.MembershipId == membership.Id
+            where eligibleMembershipIds.Contains(assignment.MembershipId)
                 && assignment.InstitutionId == resource.InstitutionId
                 && (grant.Permission == scopedPermission
                     || (accessScope == "own" && grant.Permission == institutionWidePermission))
