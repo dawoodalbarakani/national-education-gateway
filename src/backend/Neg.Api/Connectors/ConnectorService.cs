@@ -345,6 +345,7 @@ public sealed partial class ConnectorService(
                 return Failure<ConnectorDto>(409, "connector_configuration_incomplete");
             var latest = await LatestHealthAsync(connectorId, cancellationToken);
             if (latest is null || latest.Status != ConnectorHealthStatus.Healthy
+                || latest.CheckedAt < connector.UpdatedAt
                 || latest.CheckedAt < DateTimeOffset.UtcNow.AddMinutes(-HealthFreshnessMinutes))
                 return Failure<ConnectorDto>(409, "fresh_healthy_connector_check_required");
         }
