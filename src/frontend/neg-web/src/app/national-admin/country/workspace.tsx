@@ -76,7 +76,7 @@ export default function CountryProfileWorkspace() {
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { queueMicrotask(() => { void load(); }); }, []);
 
   async function initialize(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
