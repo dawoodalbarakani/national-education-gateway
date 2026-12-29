@@ -90,7 +90,7 @@ export default function AdministrativeHierarchyWorkspace() {
   const moveType = data.types.find((item) => item.id === selectedMoveUnit?.typeId);
   const moveParentType = data.types.find((item) => item.id === moveType?.parentTypeId);
   const moveParents = data.units.filter((unit) =>
-    unit.typeId === moveParentType?.id && unit.status === "Active" && unit.id !== selectedMoveUnit?.id,
+    unit.typeId === moveParentType?.id && unit.status === "Active" && unit.id !== selectedMoveUnit?.id && unit.id !== selectedMoveUnit?.parentId,
   );
 
   async function submitType(event: React.FormEvent<HTMLFormElement>) {
@@ -193,7 +193,7 @@ export default function AdministrativeHierarchyWorkspace() {
           <label>اسم المستوى<input required maxLength={120} value={typeForm.name} onChange={(event) => setTypeForm({ ...typeForm, name: event.target.value })} placeholder="المحافظة" /></label>
           <label>ترتيب المستوى<input required type="number" min="1" max="16" value={typeForm.levelOrder} onChange={(event) => setTypeForm({ ...typeForm, levelOrder: event.target.value, parentTypeId: "" })} /></label>
           <label>نوع المستوى الأب<select value={typeForm.parentTypeId} onChange={(event) => setTypeForm({ ...typeForm, parentTypeId: event.target.value })} disabled={Number(typeForm.levelOrder) === 1}><option value="">بدون (مستوى جذري)</option>{data.types.filter((item) => item.levelOrder === Number(typeForm.levelOrder) - 1).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <button className={styles.primary} type="submit" disabled={busy}>{busy ? "جارٍ الحفظ..." : "إنشاء المستوى"}</button>
+          <button className={styles.primary} type="submit" disabled={busy || (Number(typeForm.levelOrder) > 1 && !typeForm.parentTypeId)}>{busy ? "جارٍ الحفظ..." : "إنشاء المستوى"}</button>
         </form>
       </section>
 
