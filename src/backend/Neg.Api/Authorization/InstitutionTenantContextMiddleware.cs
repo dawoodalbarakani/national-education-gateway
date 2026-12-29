@@ -34,6 +34,22 @@ public sealed class InstitutionTenantContextMiddleware(RequestDelegate next)
         }
 
         var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var hasActiveInstitution = await database.EducationalInstitutions
+            .AsNoTracking()
+            .AnyAsync(institution =>
+                institution.Id == institutionId
+                && institution.Status == RegistryStatus.Active
+                && institution.ValidFrom <= today
+                && (institution.ValidTo == null || institution.ValidTo >= today),
+                cancellationToken);
+
+        if (!hasActiveInstitution)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
         var hasActiveMembership = await database.InstitutionMemberships
             .IgnoreQueryFilters()
             .AsNoTracking()
