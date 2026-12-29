@@ -11,6 +11,7 @@ Federation requests require HTTPS, `Authorization: Bearer <access-token>`, and `
 - POST /api/v1/registry/federation/partners creates a partner and returns its client secret once.
 - GET /api/v1/registry/federation/partners lists sanitized partner metadata.
 - POST /api/v1/registry/federation/partners/{partnerId}/suspend suspends the partner and revokes active tokens.
+- POST /api/v1/registry/federation/partners/{partnerId}/activate reactivates a partner only while its institution is active; previously revoked tokens remain revoked.
 - POST /api/v1/registry/federation/partners/{partnerId}/rotate-secret rotates the client secret and revokes active tokens.
 - POST /api/v1/federation/token exchanges client credentials for a 15-minute bearer token.
 
