@@ -98,9 +98,11 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
         Assert.Equal(1, conflictProcessed.Data.Batch.ConflictRows);
         Assert.Equal("record_key_conflict", conflictProcessed.Data.Records[0].LastErrorCode);
 
-        var upsertBatch = await CreateBatchAsync(service, actor, seed.InstitutionId,
-            "import-idempotency-0004", ImportMode.Upsert,
-            Row("INST-001", """{"externalReference":"INST-001","code":"SCH-001","name":"Updated School Name","status":"active"}"""));
+        var upsertRequest = new CreateImportBatchRequest(
+            "sis-alpha", "institution.reference", "1.0", 2, ImportMode.Upsert,
+            "import-idempotency-0004",
+            [Row("INST-001", """{"externalReference":"INST-001","code":"SCH-001","name":"Updated School Name","status":"active"}""")]);
+        var upsertBatch = await service.CreateBatchAsync(actor, seed.InstitutionId, upsertRequest, "neg020-upsert-create");
         var upserted = await service.ProcessBatchAsync(actor, seed.InstitutionId, upsertBatch.Data!.Batch.Id, "neg020-upsert");
         Assert.Equal(ImportBatchStatus.Completed, upserted.Data!.Batch.Status);
         Assert.Equal(1, upserted.Data.Batch.UpdatedRows);
@@ -113,8 +115,24 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
             && record.DataDomain == "institution.reference"
             && record.RecordKey == "INST-001");
         Assert.Contains("Updated School Name", imported.PayloadJson);
-        Assert.Equal(1, imported.Classification);
+        Assert.Equal(2, imported.Classification);
         Assert.Equal(upsertBatch.Data.Batch.Id, imported.LastBatchId);
+
+        var lowerClassificationBatch = await CreateBatchAsync(service, actor, seed.InstitutionId,
+            "import-idempotency-0005", ImportMode.Upsert,
+            Row("INST-001", """{"externalReference":"INST-001","code":"SCH-001","name":"Lower Classification Update","status":"active"}"""));
+        var lowerClassificationUpdate = await service.ProcessBatchAsync(actor, seed.InstitutionId,
+            lowerClassificationBatch.Data!.Batch.Id, "neg020-lower-classification");
+        Assert.Equal(ImportBatchStatus.Completed, lowerClassificationUpdate.Data!.Batch.Status);
+        await using (var classificationScope = _factory.Services.CreateAsyncScope())
+        {
+            var database = classificationScope.ServiceProvider.GetRequiredService<NegDbContext>();
+            var protectedRecord = await database.ImportedRecords.SingleAsync(record =>
+                record.InstitutionId == seed.InstitutionId
+                && record.DataDomain == "institution.reference"
+                && record.RecordKey == "INST-001");
+            Assert.Equal(2, protectedRecord.Classification);
+        }
 
         var catalog = service.GetContractCatalog();
         Assert.Equal("1.0", catalog.CurrentSchemaVersion);
