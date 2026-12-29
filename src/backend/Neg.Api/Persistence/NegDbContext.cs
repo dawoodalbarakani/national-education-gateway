@@ -687,7 +687,8 @@ public sealed class NegDbContext(
             entity.HasOne<ImportBatch>().WithMany()
                 .HasForeignKey(record => record.LastBatchId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(record => new { record.InstitutionId, record.DataDomain, record.RecordKey }).IsUnique();
-            entity.ToTable("ImportedRecords");
+            entity.ToTable("ImportedRecords", table =>
+                table.HasCheckConstraint("CK_ImportedRecords_Classification", "\"Classification\" BETWEEN 1 AND 4"));
         });
 
         builder.Entity<ImportAttempt>(entity =>
