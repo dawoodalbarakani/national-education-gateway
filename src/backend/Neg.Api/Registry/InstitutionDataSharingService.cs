@@ -273,6 +273,8 @@ public sealed partial class InstitutionDataSharingService(
         var recipientId = request.Scope == DataSharingScope.InstitutionToInstitution
             ? institutionId
             : (Guid?)null;
+        if (request.Scope == DataSharingScope.InstitutionToInstitution && ownerId == institutionId)
+            return Failure<DataSharingDecisionDto>(StatusCodes.Status400BadRequest, "owner_and_recipient_must_differ");
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var query = database.InstitutionDataSharingPolicies.AsNoTracking()
             .Where(policy => policy.OwnerInstitutionId == ownerId
