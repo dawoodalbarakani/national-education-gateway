@@ -128,6 +128,17 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
             await auditMutationTransaction.CommitAsync();
         }
 
+        await using (var federationRecordMutation = await connection.BeginTransactionAsync())
+        {
+            await SetTenantAsync(connection, federationRecordMutation, tenantA);
+            await using var mutateFederationRecord = new NpgsqlCommand(
+                "UPDATE \"FederationExchangeRecords\" SET \"Purpose\" = 'tampered' WHERE \"SourceInstitutionId\" = @tenant",
+                connection, federationRecordMutation);
+            mutateFederationRecord.Parameters.AddWithValue("tenant", tenantA);
+            Assert.Equal(0, await mutateFederationRecord.ExecuteNonQueryAsync());
+            await federationRecordMutation.CommitAsync();
+        }
+
         await using (var federationAuditMutation = await connection.BeginTransactionAsync())
         {
             await SetTenantAsync(connection, federationAuditMutation, tenantA);
