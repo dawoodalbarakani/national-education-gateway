@@ -41,6 +41,10 @@ public sealed class InstitutionTenantContextMiddleware(RequestDelegate next)
         }
 
         var database = services.GetRequiredService<NegDbContext>();
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT set_config('neg.tenant_id', {institutionId.ToString("D")}, true)",
+            cancellationToken);
         var now = DateTimeOffset.UtcNow;
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var hasActiveInstitution = await database.EducationalInstitutions
@@ -54,6 +58,7 @@ public sealed class InstitutionTenantContextMiddleware(RequestDelegate next)
 
         if (!hasActiveInstitution)
         {
+            await transaction.RollbackAsync(cancellationToken);
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
         }
@@ -71,11 +76,21 @@ public sealed class InstitutionTenantContextMiddleware(RequestDelegate next)
 
         if (!hasActiveMembership)
         {
+            await transaction.RollbackAsync(cancellationToken);
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
         }
 
         tenantContext.Bind(institutionId, userId);
-        await next(context);
+        try
+        {
+            await next(context);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 }
