@@ -249,6 +249,7 @@ app.MapInstitutionMembershipEndpoints();
 app.MapCountryRegistryEndpoints();
 app.MapAdministrativeHierarchyEndpoints();
 app.MapEducationalInstitutionEndpoints();
+app.MapOrganizationLifecycleEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
