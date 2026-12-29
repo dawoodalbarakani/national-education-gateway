@@ -291,7 +291,8 @@ public sealed partial class ConnectorService(
         if (!TenantMatches(actor, institutionId))
             return Failure<ConnectorDto>(404, "tenant_context_mismatch");
         if (connectorId == Guid.Empty || string.IsNullOrWhiteSpace(request.Reason)
-            || request.Reason.Trim().Length > 256)
+            || request.Reason.Trim().Length > 256
+            || CredentialLiteralRegex().IsMatch(request.Reason))
             return Failure<ConnectorDto>(400, "connector_transition_reason_required");
         if (!await IsAuthorizedAsync(actor, institutionId, connectorId, "manage", correlationId, cancellationToken))
             return Failure<ConnectorDto>(403, "connector_management_forbidden");
@@ -390,7 +391,8 @@ public sealed partial class ConnectorService(
         && HasSafeConfiguration(request.Configuration)
         && ValidCredentialsReference(request.CredentialsReference)
         && !string.IsNullOrWhiteSpace(request.Reason)
-        && request.Reason.Trim().Length <= 256;
+        && request.Reason.Trim().Length <= 256
+        && !CredentialLiteralRegex().IsMatch(request.Reason);
 
     private static bool HasSafeConfiguration(JsonElement element)
     {
