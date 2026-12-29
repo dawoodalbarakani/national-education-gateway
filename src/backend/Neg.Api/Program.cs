@@ -140,6 +140,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
     options.Events.OnSigningIn = async context =>
     {
+        if (context.Principal is null) return;
+
         var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<NegUser>>();
         var user = await userManager.GetUserAsync(context.Principal);
         if (user is null) return;
