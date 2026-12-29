@@ -89,6 +89,18 @@ public static class ConnectorEndpoints
             return ToResult(result);
         }).WithName("ListIntegrationConnectorHealth");
 
+        group.MapGet("/{connectorId:guid}/audit-events", async (
+            Guid institutionId,
+            Guid connectorId,
+            ClaimsPrincipal principal,
+            HttpContext http,
+            IConnectorService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.ListAuditAsync(principal, institutionId, connectorId, http.TraceIdentifier, ct);
+            return ToResult(result);
+        }).WithName("ListIntegrationConnectorAuditEvents");
+
         group.MapPost("/{connectorId:guid}/enable", async (
             Guid institutionId,
             Guid connectorId,
