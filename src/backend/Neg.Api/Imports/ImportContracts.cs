@@ -50,6 +50,7 @@ public sealed record ImportRecordDto(
 public sealed record ImportAttemptDto(
     Guid Id,
     Guid RecordId,
+    Guid ActorUserId,
     int AttemptNumber,
     ImportAttemptOutcome Outcome,
     string? ErrorCode,
