@@ -90,7 +90,7 @@ public sealed partial class ImportService(
             var schemaError = ValidatePayload(dataDomain, request.Classification, recordKey, row.Payload);
             if (schemaError is not null) errors.Add(schemaError);
             var rawPayloadJson = row.Payload.GetRawText();
-            var payloadJson = safePayload ? rawPayloadJson : "{}";
+            var payloadJson = safePayload && errors.Count == 0 ? rawPayloadJson : "{}";
             var payloadHash = Hash(rawPayloadJson);
             var record = new ImportRecord
             {
