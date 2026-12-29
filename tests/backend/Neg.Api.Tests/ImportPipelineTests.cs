@@ -279,6 +279,46 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
         Assert.Equal(403, forbidden.StatusCode);
     }
 
+    [Fact]
+    public async Task Import_pipeline_filters_sensitive_batches_by_membership_clearance()
+    {
+        await EnsureDatabaseAsync();
+        var seed = await SeedInstitutionAdminAsync();
+        var actor = CreatePrincipal(seed.UserId);
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<IImportService>();
+        var sensitive = await service.CreateBatchAsync(actor, seed.InstitutionId,
+            new CreateImportBatchRequest(
+                "sis-alpha", "learner.enrollment", "1.0", 3, ImportMode.CreateOnly,
+                "import-idempotency-0030",
+                [Row("ENR-030", """{"externalReference":"ENR-030","learnerReference":"PSEUDO-ABCD1234","termCode":"TERM-01","courseCode":"COURSE-01","status":"active"}""")]),
+            "neg020-sensitive-batch");
+        Assert.Equal(201, sensitive.StatusCode);
+
+        await using (var clearanceScope = _factory.Services.CreateAsyncScope())
+        {
+            var database = clearanceScope.ServiceProvider.GetRequiredService<NegDbContext>();
+            var membership = await database.InstitutionMemberships.SingleAsync(item =>
+                item.UserId == seed.UserId && item.InstitutionId == seed.InstitutionId);
+            membership.ClearanceLevel = 2;
+            await database.SaveChangesAsync();
+        }
+
+        var forbiddenDetails = await service.GetBatchAsync(actor, seed.InstitutionId,
+            sensitive.Data!.Batch.Id, "neg020-sensitive-read");
+        Assert.Equal(403, forbiddenDetails.StatusCode);
+        var forbiddenAttempts = await service.ListAttemptsAsync(actor, seed.InstitutionId,
+            sensitive.Data.Batch.Id, "neg020-sensitive-attempts");
+        Assert.Equal(403, forbiddenAttempts.StatusCode);
+        var forbiddenProcess = await service.ProcessBatchAsync(actor, seed.InstitutionId,
+            sensitive.Data.Batch.Id, "neg020-sensitive-process");
+        Assert.Equal(403, forbiddenProcess.StatusCode);
+
+        var visibleBatches = await service.ListBatchesAsync(actor, seed.InstitutionId, "neg020-clearance-list");
+        Assert.Equal(200, visibleBatches.StatusCode);
+        Assert.DoesNotContain(visibleBatches.Data!, batch => batch.Id == sensitive.Data.Batch.Id);
+    }
+
     private async Task<ImportOperationResult<ImportBatchDetailsDto>> CreateBatchAsync(
         IImportService service,
         ClaimsPrincipal actor,
