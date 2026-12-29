@@ -58,6 +58,7 @@ public sealed class AuthorizationTests : IClassFixture<NegApiFactory>
             Id = Guid.NewGuid(),
             UserId = fixture.UserId,
             InstitutionId = fixture.InstitutionId,
+            Status = InstitutionMembershipStatus.Active,
             DepartmentId = secondDepartmentId,
             ClearanceLevel = 2
         };
