@@ -174,6 +174,10 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddAuthorization();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<InstitutionTenantContext>();
+builder.Services.AddScoped<IInstitutionTenantContext>(services =>
+    services.GetRequiredService<InstitutionTenantContext>());
 builder.Services.AddScoped<IInstitutionAuthorizationService, InstitutionAuthorizationService>();
 builder.Services.AddScoped<IInstitutionMembershipService, InstitutionMembershipService>();
 builder.Services.AddScoped<IAuthorizationHandler, InstitutionPermissionHandler>();
@@ -222,6 +226,7 @@ app.Use(async (context, next) =>
 
     await next();
 });
+app.UseMiddleware<InstitutionTenantContextMiddleware>();
 app.UseAuthorization();
 
 app.MapGet("/", (IOptions<PlatformOptions> options) => Results.Ok(new

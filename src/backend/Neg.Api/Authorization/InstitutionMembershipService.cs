@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,9 @@ namespace Neg.Api.Authorization;
 public sealed class InstitutionMembershipService(
     NegDbContext database,
     UserManager<NegUser> userManager,
-    IAuthorizationService authorizationService) : IInstitutionMembershipService
+    IAuthorizationService authorizationService,
+    IHttpContextAccessor httpContextAccessor,
+    IInstitutionTenantContext tenantContext) : IInstitutionMembershipService
 {
     public async Task<MembershipOperationResult<InstitutionMembershipDto>> CreateAsync(
         ClaimsPrincipal actor,
@@ -24,6 +27,11 @@ public sealed class InstitutionMembershipService(
             || request.ClearanceLevel is < 0 or > 4)
         {
             return Failure<InstitutionMembershipDto>(StatusCodes.Status400BadRequest, "invalid_membership_request");
+        }
+
+        if (!TenantMatches(actor, institutionId))
+        {
+            return Failure<InstitutionMembershipDto>(StatusCodes.Status404NotFound, "tenant_context_mismatch");
         }
 
         var actorId = GetActorId(actor);
@@ -116,6 +124,11 @@ public sealed class InstitutionMembershipService(
                 StatusCodes.Status400BadRequest, "invalid_institution_id");
         }
 
+        if (!TenantMatches(actor, institutionId))
+        {
+            return Failure<IReadOnlyList<InstitutionMembershipDto>>(StatusCodes.Status404NotFound, "tenant_context_mismatch");
+        }
+
         var candidates = await database.InstitutionMemberships
             .AsNoTracking()
             .Where(membership => membership.InstitutionId == institutionId)
@@ -142,6 +155,11 @@ public sealed class InstitutionMembershipService(
         string? correlationId,
         CancellationToken cancellationToken = default)
     {
+        if (!TenantMatches(actor, institutionId))
+        {
+            return Failure<InstitutionMembershipDto>(StatusCodes.Status404NotFound, "tenant_context_mismatch");
+        }
+
         var membership = await database.InstitutionMemberships
             .AsNoTracking()
             .SingleOrDefaultAsync(
@@ -170,6 +188,11 @@ public sealed class InstitutionMembershipService(
         string? correlationId,
         CancellationToken cancellationToken = default)
     {
+        if (!TenantMatches(actor, institutionId))
+        {
+            return Failure<InstitutionMembershipDto>(StatusCodes.Status404NotFound, "tenant_context_mismatch");
+        }
+
         var membership = await database.InstitutionMemberships
             .SingleOrDefaultAsync(
                 candidate => candidate.Id == membershipId && candidate.InstitutionId == institutionId,
@@ -277,6 +300,16 @@ public sealed class InstitutionMembershipService(
                 ("revoke", "revoked", "membership_revoked"),
             _ => null
         };
+    }
+
+    private bool TenantMatches(ClaimsPrincipal principal, Guid institutionId)
+    {
+        if (httpContextAccessor.HttpContext is null) return true;
+        var actorId = GetActorId(principal);
+        return actorId is not null
+            && tenantContext.IsResolved
+            && tenantContext.InstitutionId == institutionId
+            && tenantContext.UserId == actorId;
     }
 
     private static Guid? GetActorId(ClaimsPrincipal actor) =>

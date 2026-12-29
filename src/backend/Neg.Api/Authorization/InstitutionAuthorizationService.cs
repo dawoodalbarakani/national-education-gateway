@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Neg.Api.Persistence;
@@ -6,7 +7,9 @@ using Neg.Api.Persistence;
 namespace Neg.Api.Authorization;
 
 public sealed partial class InstitutionAuthorizationService(
-    NegDbContext database) : IInstitutionAuthorizationService
+    NegDbContext database,
+    IHttpContextAccessor httpContextAccessor,
+    IInstitutionTenantContext tenantContext) : IInstitutionAuthorizationService
 {
     private static readonly Regex ValidResourceName = ResourceNamePattern();
 
@@ -28,6 +31,15 @@ public sealed partial class InstitutionAuthorizationService(
         {
             return await RecordDecisionAsync(
                 userId, resource, resourceType, action, null, false, "unauthenticated", now, cancellationToken);
+        }
+
+        if (httpContextAccessor.HttpContext is not null
+            && (!tenantContext.IsResolved
+                || tenantContext.InstitutionId != resource.InstitutionId
+                || tenantContext.UserId != userId))
+        {
+            return await RecordDecisionAsync(
+                userId, resource, resourceType, action, null, false, "tenant_context_mismatch", now, cancellationToken);
         }
 
         if (resource.InstitutionId == Guid.Empty
@@ -121,7 +133,8 @@ public sealed partial class InstitutionAuthorizationService(
         {
             Id = Guid.NewGuid(),
             UserId = userId,
-            InstitutionId = resource.InstitutionId == Guid.Empty ? null : resource.InstitutionId,
+            InstitutionId = tenantContext.IsResolved ? tenantContext.InstitutionId
+                : resource.InstitutionId == Guid.Empty ? null : resource.InstitutionId,
             ResourceId = resource.ResourceId,
             ResourceType = Limit(resourceType, 64),
             Action = Limit(action, 64),
