@@ -86,10 +86,12 @@ public sealed partial class ImportService(
             var recordKey = row.RecordKey.Trim();
             var errors = new List<string>();
             if (!seenKeys.Add(recordKey)) errors.Add("duplicate_record_key_in_batch");
+            var safePayload = HasSafeProperties(row.Payload);
             var schemaError = ValidatePayload(dataDomain, request.Classification, recordKey, row.Payload);
             if (schemaError is not null) errors.Add(schemaError);
-            var payloadJson = row.Payload.GetRawText();
-            var payloadHash = Hash(payloadJson);
+            var rawPayloadJson = row.Payload.GetRawText();
+            var payloadJson = safePayload ? rawPayloadJson : "{}";
+            var payloadHash = Hash(rawPayloadJson);
             var record = new ImportRecord
             {
                 Id = Guid.NewGuid(),
