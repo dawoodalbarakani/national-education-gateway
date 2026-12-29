@@ -567,7 +567,11 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.HasKey("Id");
             entity.HasIndex("InstitutionId", "Key").IsUnique();
             entity.HasIndex("InstitutionId", "Status");
-            entity.ToTable("IntegrationConnectors");
+            entity.ToTable("IntegrationConnectors", table =>
+            {
+                table.HasCheckConstraint("CK_IntegrationConnectors_Status", "\"Status\" BETWEEN 1 AND 5");
+                table.HasCheckConstraint("CK_IntegrationConnectors_Type", "\"Type\" BETWEEN 1 AND 7");
+            });
         });
 
         modelBuilder.Entity<ConnectorHealthEvent>(entity =>
@@ -585,7 +589,11 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.HasKey("Id");
             entity.HasIndex("ConnectorId");
             entity.HasIndex("InstitutionId", "ConnectorId", "CheckedAt");
-            entity.ToTable("ConnectorHealthEvents");
+            entity.ToTable("ConnectorHealthEvents", table =>
+            {
+                table.HasCheckConstraint("CK_ConnectorHealthEvents_Status", "\"Status\" BETWEEN 0 AND 3");
+                table.HasCheckConstraint("CK_ConnectorHealthEvents_Latency", "\"LatencyMs\" IS NULL OR (\"LatencyMs\" >= 0 AND \"LatencyMs\" <= 120000)");
+            });
         });
 
         modelBuilder.Entity<ConnectorAuditEvent>(entity =>
