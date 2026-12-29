@@ -127,6 +127,41 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/HealthEvent'
+  /api/v1/institutions/{institutionId}/connectors/{connectorId}/audit-events:
+    get:
+      operationId: listConnectorAuditEvents
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/ConnectorId'
+      responses:
+        '200':
+          description: Latest 100 immutable lifecycle and health audit events.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, connectorId, actorUserId, action, reasonCode, occurredAt]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    connectorId:
+                      type: string
+                      format: uuid
+                    actorUserId:
+                      type: string
+                      format: uuid
+                    action:
+                      type: string
+                    reasonCode:
+                      type: string
+                    reason:
+                      type: string
+                    occurredAt:
+                      type: string
+                      format: date-time
   /api/v1/institutions/{institutionId}/connectors/{connectorId}/enable:
     post:
       operationId: enableIntegrationConnector
