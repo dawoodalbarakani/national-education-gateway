@@ -351,6 +351,7 @@ public sealed partial class ImportService(
         catch (DbUpdateException)
         {
             await transaction.RollbackAsync(CancellationToken.None);
+            await transaction.DisposeAsync();
             database.ChangeTracker.Clear();
             var failedBatch = await database.ImportBatches.SingleAsync(item =>
                 item.Id == batchId && item.InstitutionId == institutionId, cancellationToken);
