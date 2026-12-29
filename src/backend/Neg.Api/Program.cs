@@ -180,6 +180,7 @@ builder.Services.AddScoped<IInstitutionTenantContext>(services =>
     services.GetRequiredService<InstitutionTenantContext>());
 builder.Services.AddScoped<IInstitutionAuthorizationService, InstitutionAuthorizationService>();
 builder.Services.AddScoped<IInstitutionMembershipService, InstitutionMembershipService>();
+builder.Services.AddScoped<IInstitutionDataSharingService, InstitutionDataSharingService>();
 builder.Services.AddScoped<IAuthorizationHandler, InstitutionPermissionHandler>();
 
 builder.Services.AddHealthChecks()
@@ -255,6 +256,7 @@ app.MapCountryRegistryEndpoints();
 app.MapAdministrativeHierarchyEndpoints();
 app.MapEducationalInstitutionEndpoints();
 app.MapOrganizationLifecycleEndpoints();
+app.MapDataSharingEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {

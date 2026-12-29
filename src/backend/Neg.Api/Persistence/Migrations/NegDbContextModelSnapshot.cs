@@ -362,6 +362,101 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             });
         });
 
+        modelBuilder.Entity<InstitutionDataSharingPolicy>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<DateTimeOffset>("ApprovedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("ApprovedByUserId");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<string>("DataDomain").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<DataClassification>("MaximumClassification").HasColumnType("integer");
+            entity.Property<int?>("MinimumAggregationGroupSize");
+            entity.Property<Guid>("OwnerInstitutionId");
+            entity.Property<string>("Purpose").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<Guid?>("RecipientInstitutionId");
+            entity.Property<DateTimeOffset?>("RevokedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid?>("RevokedByUserId");
+            entity.Property<string>("RevocationReason").HasMaxLength(256).HasColumnType("character varying(256)");
+            entity.Property<int>("RetentionDays");
+            entity.Property<DataSharingScope>("Scope").HasColumnType("integer");
+            entity.Property<DataSharingPolicyStatus>("Status").HasColumnType("integer");
+            entity.Property<DateOnly>("ValidFrom").HasColumnType("date");
+            entity.Property<DateOnly?>("ValidTo").HasColumnType("date");
+            entity.Property<Guid>("Version").IsConcurrencyToken();
+            entity.HasKey("Id");
+            entity.HasIndex("OwnerInstitutionId", "RecipientInstitutionId", "DataDomain", "Purpose", "Status");
+            entity.HasIndex("RecipientInstitutionId");
+            entity.ToTable("InstitutionDataSharingPolicies", table =>
+            {
+                table.HasCheckConstraint("CK_InstitutionDataSharingPolicies_Retention",
+                    "\"RetentionDays\" >= 1 AND \"RetentionDays\" <= 3650");
+                table.HasCheckConstraint("CK_InstitutionDataSharingPolicies_Classification",
+                    "\"MaximumClassification\" BETWEEN 1 AND 4");
+                table.HasCheckConstraint("CK_InstitutionDataSharingPolicies_Scope",
+                    "(\"Scope\" = 1 AND \"RecipientInstitutionId\" IS NOT NULL AND \"OwnerInstitutionId\" <> \"RecipientInstitutionId\") OR (\"Scope\" = 2 AND \"RecipientInstitutionId\" IS NULL AND \"MinimumAggregationGroupSize\" >= 10)");
+            });
+        });
+
+        modelBuilder.Entity<DataSharingRequest>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<int?>("AggregationGroupSize");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<string>("DataDomain").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<string>("DecisionReason").HasMaxLength(256).HasColumnType("character varying(256)");
+            entity.Property<string>("Purpose").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<Guid>("OwnerInstitutionId");
+            entity.Property<Guid?>("PolicyId");
+            entity.Property<Guid?>("RecipientInstitutionId");
+            entity.Property<string>("Reason").IsRequired().HasMaxLength(256).HasColumnType("character varying(256)");
+            entity.Property<DataClassification>("RequestedClassification").HasColumnType("integer");
+            entity.Property<DateTimeOffset?>("ReviewedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid?>("ReviewedByUserId");
+            entity.Property<int>("RequestedRetentionDays");
+            entity.Property<Guid>("RequestedByUserId");
+            entity.Property<Guid>("RequesterInstitutionId");
+            entity.Property<DataSharingRequestStatus>("Status").HasColumnType("integer");
+            entity.Property<DataSharingScope>("Scope").HasColumnType("integer");
+            entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("Version").IsConcurrencyToken();
+            entity.HasKey("Id");
+            entity.HasIndex("OwnerInstitutionId", "Status", "CreatedAt");
+            entity.HasIndex("PolicyId");
+            entity.HasIndex("RecipientInstitutionId");
+            entity.HasIndex("RequesterInstitutionId", "Status", "CreatedAt");
+            entity.ToTable("DataSharingRequests", table =>
+            {
+                table.HasCheckConstraint("CK_DataSharingRequests_Retention",
+                    "\"RequestedRetentionDays\" >= 1 AND \"RequestedRetentionDays\" <= 3650");
+                table.HasCheckConstraint("CK_DataSharingRequests_Classification",
+                    "\"RequestedClassification\" BETWEEN 1 AND 4");
+                table.HasCheckConstraint("CK_DataSharingRequests_Scope",
+                    "(\"Scope\" = 1 AND \"RecipientInstitutionId\" = \"RequesterInstitutionId\" AND \"OwnerInstitutionId\" <> \"RequesterInstitutionId\" AND \"AggregationGroupSize\" IS NULL) OR (\"Scope\" = 2 AND \"RecipientInstitutionId\" IS NULL AND \"OwnerInstitutionId\" = \"RequesterInstitutionId\" AND \"AggregationGroupSize\" >= 10)");
+            });
+        });
+
+        modelBuilder.Entity<DataSharingAuditEvent>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<string>("Action").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property<Guid>("ActorUserId");
+            entity.Property<string>("CorrelationId").HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<DateTimeOffset>("OccurredAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("OwnerInstitutionId");
+            entity.Property<Guid?>("PolicyId");
+            entity.Property<string>("Reason").HasMaxLength(256).HasColumnType("character varying(256)");
+            entity.Property<string>("ReasonCode").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<Guid?>("RecipientInstitutionId");
+            entity.Property<Guid?>("RequestId");
+            entity.Property<DataSharingScope>("Scope").HasColumnType("integer");
+            entity.HasKey("Id");
+            entity.HasIndex("OwnerInstitutionId", "OccurredAt");
+            entity.HasIndex("PolicyId");
+            entity.HasIndex("RecipientInstitutionId", "OccurredAt");
+            entity.HasIndex("RequestId");
+            entity.ToTable("DataSharingAuditEvents");
+        });
+
         modelBuilder.Entity<MinistryAuthority>()
             .HasOne<MinistryAuthority>().WithMany()
             .HasForeignKey("MergedIntoId")
@@ -430,6 +525,56 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             .HasForeignKey("RoleId", "InstitutionId")
             .HasPrincipalKey("Id", "InstitutionId")
             .OnDelete(DeleteBehavior.Cascade).IsRequired();
+
+        modelBuilder.Entity<InstitutionDataSharingPolicy>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("OwnerInstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<InstitutionDataSharingPolicy>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("RecipientInstitutionId")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<DataSharingRequest>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("RequesterInstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<DataSharingRequest>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("OwnerInstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<DataSharingRequest>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("RecipientInstitutionId")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<DataSharingRequest>()
+            .HasOne<InstitutionDataSharingPolicy>().WithMany()
+            .HasForeignKey("PolicyId")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<DataSharingAuditEvent>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("OwnerInstitutionId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<DataSharingAuditEvent>()
+            .HasOne<EducationalInstitution>().WithMany()
+            .HasForeignKey("RecipientInstitutionId")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<DataSharingAuditEvent>()
+            .HasOne<DataSharingRequest>().WithMany()
+            .HasForeignKey("RequestId")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<DataSharingAuditEvent>()
+            .HasOne<InstitutionDataSharingPolicy>().WithMany()
+            .HasForeignKey("PolicyId")
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<IdentityRoleClaim<Guid>>()
             .HasOne<IdentityRole<Guid>>().WithMany().HasForeignKey("RoleId").OnDelete(DeleteBehavior.Cascade).IsRequired();
