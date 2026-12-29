@@ -33,6 +33,13 @@ public static class FederationPartnerEndpoints
             return ToResult(result);
         }).WithName("SuspendFederationPartner");
 
+        group.MapPost("/{partnerId:guid}/activate", async (
+            Guid partnerId, IFederationPartnerService service, CancellationToken ct) =>
+        {
+            var result = await service.ActivatePartnerAsync(partnerId, ct);
+            return ToResult(result);
+        }).WithName("ActivateFederationPartner");
+
         group.MapPost("/{partnerId:guid}/rotate-secret", async (
             Guid partnerId, IFederationPartnerService service, CancellationToken ct) =>
         {
