@@ -351,6 +351,7 @@ public sealed partial class ImportService(
                     BatchId = batch.Id,
                     RecordId = record.Id,
                     InstitutionId = institutionId,
+                    ActorUserId = actorId.Value,
                     AttemptNumber = attemptNumber,
                     Outcome = outcome,
                     ErrorCode = errorCode,
@@ -413,6 +414,7 @@ public sealed partial class ImportService(
                     BatchId = batchId,
                     RecordId = record.Id,
                     InstitutionId = institutionId,
+                    ActorUserId = actorId.Value,
                     AttemptNumber = attemptNumber,
                     Outcome = ImportAttemptOutcome.Failed,
                     ErrorCode = "transient_persistence_failure",
@@ -704,7 +706,7 @@ public sealed partial class ImportService(
     }
 
     private static ImportAttemptDto ToAttemptDto(ImportAttempt attempt) => new(
-        attempt.Id, attempt.RecordId, attempt.AttemptNumber, attempt.Outcome,
+        attempt.Id, attempt.RecordId, attempt.ActorUserId, attempt.AttemptNumber, attempt.Outcome,
         attempt.ErrorCode, attempt.Message, attempt.CorrelationId, attempt.StartedAt, attempt.CompletedAt);
 
     private static string? Limit(string? value, int maxLength) =>
