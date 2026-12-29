@@ -13,6 +13,7 @@ using Neg.Api.Authorization;
 using Neg.Api.Persistence;
 using Neg.Api.Registry;
 using Neg.Api.Federation;
+using Neg.Api.Connectors;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
@@ -202,6 +203,7 @@ builder.Services.AddScoped<IFederationContext>(services => services.GetRequiredS
 builder.Services.AddScoped<IPasswordHasher<FederationPartner>, PasswordHasher<FederationPartner>>();
 builder.Services.AddScoped<IFederationPartnerService, FederationPartnerService>();
 builder.Services.AddScoped<IFederationExchangeService, FederationExchangeService>();
+builder.Services.AddScoped<IConnectorService, ConnectorService>();
 builder.Services.AddScoped<IAuthorizationHandler, InstitutionPermissionHandler>();
 
 builder.Services.AddHealthChecks()
@@ -282,6 +284,7 @@ app.MapOrganizationLifecycleEndpoints();
 app.MapDataSharingEndpoints();
 app.MapFederationPartnerEndpoints();
 app.MapFederationEndpoints();
+app.MapConnectorEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
