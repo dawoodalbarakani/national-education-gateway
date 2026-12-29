@@ -322,7 +322,7 @@ public sealed partial class ImportService(
                 }
                 else
                 {
-                    existing.Classification = batch.Classification;
+                    existing.Classification = Math.Max(existing.Classification, batch.Classification);
                     existing.PayloadHash = record.PayloadHash;
                     existing.PayloadJson = record.PayloadJson;
                     existing.SourceSystem = batch.SourceSystem;
