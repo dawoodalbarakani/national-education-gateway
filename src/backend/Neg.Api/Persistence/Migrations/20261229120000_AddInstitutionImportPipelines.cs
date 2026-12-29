@@ -113,6 +113,7 @@ public sealed class AddInstitutionImportPipelines : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_ImportedRecords", x => x.Id);
+                table.CheckConstraint("CK_ImportedRecords_Classification", "\"Classification\" BETWEEN 1 AND 4");
                 table.ForeignKey(
                     name: "FK_ImportedRecords_EducationalInstitutions_InstitutionId",
                     column: x => x.InstitutionId,
