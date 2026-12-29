@@ -36,7 +36,7 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
             entity.Property(membership => membership.Status).IsRequired();
             entity.Property(membership => membership.ClearanceLevel).IsRequired();
             entity.Property(membership => membership.CreatedAt).IsRequired();
-            entity.HasIndex(membership => new { membership.UserId, membership.InstitutionId }).IsUnique();
+            entity.HasIndex(membership => new { membership.UserId, membership.InstitutionId });
             entity.HasIndex(membership => new { membership.InstitutionId, membership.Status });
             entity.HasOne<NegUser>()
                 .WithMany()
