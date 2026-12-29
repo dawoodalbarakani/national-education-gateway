@@ -67,8 +67,6 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
             entity.Property(entry => entry.Reason).HasMaxLength(256);
             entity.Property(entry => entry.CorrelationId).HasMaxLength(64);
             entity.Property(entry => entry.OccurredAt).IsRequired();
-            entity.Property(entry => entry.PreviousParentId);
-            entity.Property(entry => entry.NewParentId);
             entity.HasOne<InstitutionMembership>()
                 .WithMany()
                 .HasForeignKey(entry => new { entry.MembershipId, entry.InstitutionId })
@@ -185,6 +183,8 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
             entity.Property(entry => entry.Reason).HasMaxLength(256);
             entity.Property(entry => entry.CorrelationId).HasMaxLength(64);
             entity.Property(entry => entry.OccurredAt).IsRequired();
+            entity.Property(entry => entry.PreviousParentId);
+            entity.Property(entry => entry.NewParentId);
             entity.HasIndex(entry => new { entry.RecordType, entry.RecordId, entry.OccurredAt });
             entity.HasIndex(entry => new { entry.ActorUserId, entry.OccurredAt });
             entity.ToTable("RegistryAuditEvents");
