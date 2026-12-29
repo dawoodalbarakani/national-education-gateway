@@ -12,7 +12,7 @@ public static class OrganizationLifecycleEndpoints
             .WithTags("Organization Lifecycle")
             .RequireAuthorization(policy => policy.RequireRole("PlatformAdministrator", "CountryAdministrator"));
 
-        group.MapPost("/ministries/{organizationId:guid}/lifecycle", TransitionMinistryAsync)
+        group.MapPost("/lifecycle/ministries/{organizationId:guid}", TransitionMinistryAsync)
             .WithName("TransitionMinistryLifecycle");
         group.MapPost("/institutions/{organizationId:guid}/lifecycle", TransitionInstitutionAsync)
             .WithName("TransitionInstitutionLifecycle");
