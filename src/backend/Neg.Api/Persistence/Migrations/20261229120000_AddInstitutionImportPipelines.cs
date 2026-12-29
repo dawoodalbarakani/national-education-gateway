@@ -100,6 +100,7 @@ public sealed class AddInstitutionImportPipelines : Migration
                 Id = table.Column<Guid>(type: "uuid", nullable: false),
                 InstitutionId = table.Column<Guid>(type: "uuid", nullable: false),
                 DataDomain = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                Classification = table.Column<int>(type: "integer", nullable: false),
                 RecordKey = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
                 PayloadHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                 PayloadJson = table.Column<string>(type: "jsonb", nullable: false),
