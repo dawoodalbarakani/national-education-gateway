@@ -78,10 +78,10 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
         Assert.Equal(ImportRecordStatus.Imported, processed.Data.Records[0].Status);
 
         var attempts = await service.ListAttemptsAsync(actor, seed.InstitutionId, created.Data.Batch.Id, "neg020-attempts");
-        Assert.Single(attempts.Data!);
-        Assert.Equal(ImportAttemptOutcome.Imported, attempts.Data[0].Outcome);
-        Assert.Equal("neg020-process", attempts.Data[0].CorrelationId);
-        Assert.Equal(seed.UserId, attempts.Data[0].ActorUserId);
+        var firstAttempt = Assert.Single(attempts.Data!);
+        Assert.Equal(ImportAttemptOutcome.Imported, firstAttempt.Outcome);
+        Assert.Equal("neg020-process", firstAttempt.CorrelationId);
+        Assert.Equal(seed.UserId, firstAttempt.ActorUserId);
 
         var duplicateBatch = await CreateBatchAsync(service, actor, seed.InstitutionId,
             "import-idempotency-0002", ImportMode.CreateOnly,
@@ -127,8 +127,8 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
         Assert.Equal(ImportBatchStatus.Completed, lowerClassificationUpdate.Data!.Batch.Status);
         await using (var classificationScope = _factory.Services.CreateAsyncScope())
         {
-            var database = classificationScope.ServiceProvider.GetRequiredService<NegDbContext>();
-            var protectedRecord = await database.ImportedRecords.SingleAsync(record =>
+            var classificationDatabase = classificationScope.ServiceProvider.GetRequiredService<NegDbContext>();
+            var protectedRecord = await classificationDatabase.ImportedRecords.SingleAsync(record =>
                 record.InstitutionId == seed.InstitutionId
                 && record.DataDomain == "institution.reference"
                 && record.RecordKey == "INST-001");
