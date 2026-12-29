@@ -136,6 +136,11 @@ public static class OidcAuthEndpoints
                 return Results.StatusCode(StatusCodes.Status423Locked);
             }
 
+            if (signInResult.RequiresTwoFactor)
+            {
+                return Results.Accepted(value: new { requiresTwoFactor = true });
+            }
+
             return Results.Conflict(new { error = "external_identity_not_linked" });
         }
         finally
