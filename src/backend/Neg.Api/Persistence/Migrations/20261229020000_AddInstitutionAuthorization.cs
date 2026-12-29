@@ -124,8 +124,7 @@ public sealed class AddInstitutionAuthorization : Migration
         migrationBuilder.CreateIndex(
             name: "IX_InstitutionMemberships_UserId_InstitutionId",
             table: "InstitutionMemberships",
-            columns: new[] { "UserId", "InstitutionId" },
-            unique: true);
+            columns: new[] { "UserId", "InstitutionId" });
         migrationBuilder.CreateIndex(
             name: "IX_InstitutionMemberships_InstitutionId_Status",
             table: "InstitutionMemberships",
