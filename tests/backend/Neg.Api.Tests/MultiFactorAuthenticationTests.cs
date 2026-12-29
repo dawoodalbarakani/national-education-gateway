@@ -33,7 +33,7 @@ public sealed class MultiFactorAuthenticationTests : IClassFixture<NegApiFactory
 
         var code = await GenerateAuthenticatorCodeAsync(username);
         var enable = await client.PostAsJsonAsync("/api/v1/auth/2fa/enable", new { code });
-        Assert.Equal(HttpStatusCode.OK, enable.StatusCode);
+        Assert.True(enable.StatusCode == HttpStatusCode.OK, await enable.Content.ReadAsStringAsync());
         using var enablePayload = JsonDocument.Parse(await enable.Content.ReadAsStringAsync());
         Assert.Equal(10, enablePayload.RootElement.GetProperty("recoveryCodes").GetArrayLength());
 
@@ -103,7 +103,10 @@ public sealed class MultiFactorAuthenticationTests : IClassFixture<NegApiFactory
         var users = scope.ServiceProvider.GetRequiredService<UserManager<NegUser>>();
         var user = await users.FindByNameAsync(username);
         Assert.NotNull(user);
-        return await users.GenerateTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider);
+        var code = await users.GenerateTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider);
+        Assert.True(await users.VerifyTwoFactorTokenAsync(
+            user, TokenOptions.DefaultAuthenticatorProvider, code));
+        return code;
     }
 
     private async Task CreatePrivilegedUserAsync(string username, string password)
