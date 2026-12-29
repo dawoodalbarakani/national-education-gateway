@@ -38,8 +38,8 @@ public sealed class FederationAuthenticationMiddleware(RequestDelegate next)
 
         if (context.Request.Path == "/api/v1/federation/token")
         {
-            context.Response.Headers.CacheControl = "no-store";
-            context.Response.Headers.Pragma = "no-cache";
+            context.Response.Headers["Cache-Control"] = "no-store";
+            context.Response.Headers["Pragma"] = "no-cache";
             await next(context);
             return;
         }
