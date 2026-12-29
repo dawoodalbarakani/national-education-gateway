@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http;
+
 namespace Neg.Api.Federation;
 
 public static class FederationEndpoints
