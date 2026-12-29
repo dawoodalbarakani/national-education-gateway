@@ -138,13 +138,12 @@ public sealed partial class ConnectorService(
             .Take(500)
             .ToListAsync(cancellationToken);
         var ids = connectors.Select(item => item.Id).ToArray();
-        var healthEvents = await database.ConnectorHealthEvents.AsNoTracking()
+        var latestHealthEvents = await database.ConnectorHealthEvents.AsNoTracking()
             .Where(item => ids.Contains(item.ConnectorId))
-            .OrderByDescending(item => item.CheckedAt)
-            .Take(2500)
+            .GroupBy(item => item.ConnectorId)
+            .Select(group => group.OrderByDescending(item => item.CheckedAt).First())
             .ToListAsync(cancellationToken);
-        var latest = healthEvents.GroupBy(item => item.ConnectorId)
-            .ToDictionary(group => group.Key, group => group.First());
+        var latest = latestHealthEvents.ToDictionary(item => item.ConnectorId);
         return Success<IReadOnlyList<ConnectorDto>>(
             connectors.Select(item => ToDto(item, latest.GetValueOrDefault(item.Id))).ToArray(), 200);
     }
