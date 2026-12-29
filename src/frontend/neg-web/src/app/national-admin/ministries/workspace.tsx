@@ -16,6 +16,17 @@ type MinistryAuditEvent = {
   occurredAt: string;
 };
 
+type SupervisedInstitution = {
+  id: string;
+  code: string;
+  officialName: string;
+  displayName: string;
+  status: string | number;
+  administrativeUnitId?: string | null;
+  validFrom: string;
+  validTo?: string | null;
+};
+
 type Ministry = {
   id: string;
   code: string;
@@ -89,6 +100,10 @@ export default function MinistryAuthorityWorkspace() {
   const [auditItems, setAuditItems] = useState<MinistryAuditEvent[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState("");
+  const [institutions, setInstitutions] = useState<SupervisedInstitution[]>([]);
+  const [institutionCount, setInstitutionCount] = useState(0);
+  const [institutionsLoading, setInstitutionsLoading] = useState(false);
+  const [institutionsError, setInstitutionsError] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -125,6 +140,38 @@ export default function MinistryAuthorityWorkspace() {
           if (active) setAuditError(caught instanceof Error ? caught.message : "تعذر تحميل سجل التدقيق.");
         })
         .finally(() => { if (active) setAuditLoading(false); });
+    }, 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [selectedId]);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (!selectedId) {
+        setInstitutions([]);
+        setInstitutionCount(0);
+        setInstitutionsError("");
+        setInstitutionsLoading(false);
+        return;
+      }
+      setInstitutionsLoading(true);
+      setInstitutionsError("");
+      const query = new URLSearchParams({ ministryAuthorityId: selectedId, page: "1", pageSize: "25" });
+      void request<{ totalCount: number; items: SupervisedInstitution[] }>(`/api/v1/admin/institutions/search?${query.toString()}`)
+        .then((result) => {
+          if (active) {
+            setInstitutions(result.items);
+            setInstitutionCount(result.totalCount);
+          }
+        })
+        .catch((caught) => {
+          if (active) {
+            setInstitutions([]);
+            setInstitutionCount(0);
+            setInstitutionsError(caught instanceof Error ? caught.message : "تعذر تحميل المؤسسات التابعة.");
+          }
+        })
+        .finally(() => { if (active) setInstitutionsLoading(false); });
     }, 0);
     return () => { active = false; window.clearTimeout(timer); };
   }, [selectedId]);
@@ -251,6 +298,35 @@ export default function MinistryAuthorityWorkspace() {
               <button className={styles.primary} type="submit" disabled={busy || !action || reason.trim().length < 3}>{busy ? "جارٍ التنفيذ..." : "تنفيذ الإجراء وتسجيل التدقيق"}</button>
             </form>
           ) : <p className={styles.muted}>لا توجد انتقالات متاحة لهذه الحالة. الجهات المنشأة حديثاً تبدأ كمسودة؛ وتخضع دورة اعتمادها لمسار الحوكمة المعرّف في الخادم.</p>}
+        </section>
+      )}
+
+      {selected && (
+        <section className={styles.panel}>
+          <div className={styles.panelTitle}>
+            <div><p className={styles.eyebrow}>نطاق الإشراف المؤسسي</p><h2>المؤسسات التعليمية التابعة</h2></div>
+            <span className={styles.status}>{institutionCount.toLocaleString("ar")} مؤسسة</span>
+          </div>
+          <p className={styles.hint}>عرض مرجعي للارتباطات المسجلة بهذه الجهة الوزارية. لا تعرض هذه القائمة بيانات تشغيلية للمؤسسات أو بيانات المتعلمين والموظفين، ولا تغيّر جهة الإشراف.</p>
+          {institutionsLoading ? <p className={styles.muted}>جارٍ تحميل المؤسسات التابعة...</p>
+            : institutionsError ? <p className={styles.error} role="alert">{institutionsError}</p>
+            : institutions.length === 0 ? <p className={styles.empty}>لا توجد مؤسسات مسجلة تحت إشراف هذه الجهة حالياً.</p>
+            : <div className={styles.tableWrap}>
+                <table>
+                  <thead><tr><th>الرمز</th><th>الاسم الرسمي</th><th>الاسم المعروض</th><th>الحالة</th><th>ساري من</th><th>ساري حتى</th></tr></thead>
+                  <tbody>{institutions.map((institution) => (
+                    <tr key={institution.id}>
+                      <td><code dir="ltr">{institution.code}</code></td>
+                      <td>{institution.officialName}</td>
+                      <td>{institution.displayName}</td>
+                      <td><span className={styles.status}>{statusLabel(institution.status)}</span></td>
+                      <td>{dateLabel(institution.validFrom)}</td>
+                      <td>{dateLabel(institution.validTo)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+                {institutionCount > institutions.length && <p className={styles.hint}>يُعرض أول {institutions.length.toLocaleString("ar")} سجل من أصل {institutionCount.toLocaleString("ar")}؛ القائمة مقيدة بصفحة واحدة لحماية أداء مساحة العمل.</p>}
+              </div>}
         </section>
       )}
 

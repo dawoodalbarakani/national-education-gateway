@@ -57,3 +57,14 @@ Authorization is enforced by the API, not by navigation visibility. The workspac
 - Returns 404 when the ministry registry record does not exist and 400 for an invalid limit.
 - The endpoint reads only the national ministry registry and audit tables; it does not expose institution tenant data, learner/staff records or credentials.
 - The ministry workspace displays this history for the selected authority; audit events remain immutable and are written by server-side lifecycle operations.
+
+
+## Ministry oversight view in the national workspace
+
+When a ministry authority is selected at `/national-admin/ministries`, the workspace loads its supervised institutions using the existing national registry search endpoint:
+
+`GET /api/v1/admin/institutions/search?ministryAuthorityId={id}&page=1&pageSize=25`
+
+The response is read-only and contains national institution registry metadata only (code, official/display names, type and authority references, administrative unit, ownership, registry status, and validity dates). The workspace displays the first 25 matching institutions and the total matching count. Additional records remain discoverable through the paginated API. This view does not expose institution tenant operational data, learner or staff records, memberships, connector credentials, or import payloads, and it does not change an institution's supervising authority.
+
+The search endpoint retains its existing server-side `PlatformAdministrator` / `CountryAdministrator` authorization, bounded pagination, and validation behavior. The workspace reports authorization, network, and API failures without treating a failed request as an empty registry.
