@@ -186,6 +186,10 @@ public sealed class AddInstitutionImportPipelines : Migration
             table: "ImportRecords",
             columns: new[] { "BatchId", "Status" });
         migrationBuilder.CreateIndex(
+            name: "IX_ImportRecords_InstitutionId",
+            table: "ImportRecords",
+            column: "InstitutionId");
+        migrationBuilder.CreateIndex(
             name: "IX_ImportedRecords_InstitutionId_DataDomain_RecordKey",
             table: "ImportedRecords",
             columns: new[] { "InstitutionId", "DataDomain", "RecordKey" },
