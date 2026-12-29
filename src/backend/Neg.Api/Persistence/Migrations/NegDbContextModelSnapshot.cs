@@ -710,6 +710,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<string>("CorrelationId").HasMaxLength(64).HasColumnType("character varying(64)");
             entity.Property<string>("ErrorCode").HasMaxLength(64).HasColumnType("character varying(64)");
             entity.Property<Guid>("InstitutionId");
+            entity.Property<Guid>("ActorUserId");
             entity.Property<string>("Message").HasMaxLength(256).HasColumnType("character varying(256)");
             entity.Property<ImportAttemptOutcome>("Outcome").HasColumnType("integer");
             entity.Property<Guid>("RecordId");
