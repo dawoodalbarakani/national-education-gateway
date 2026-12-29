@@ -684,6 +684,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
         {
             entity.Property<Guid>("Id").ValueGeneratedOnAdd();
             entity.Property<string>("DataDomain").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
+            entity.Property<int>("Classification");
             entity.Property<Guid>("InstitutionId");
             entity.Property<DateTimeOffset>("ImportedAt").HasColumnType("timestamp with time zone");
             entity.Property<Guid>("LastBatchId");
