@@ -282,7 +282,6 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<Guid?>("ParentTypeId");
             entity.HasKey("Id");
             entity.HasIndex("Key").IsUnique();
-            entity.HasIndex("LevelOrder").IsUnique();
             entity.HasIndex("ParentTypeId");
             entity.ToTable("AdministrativeUnitTypes", table =>
             {
