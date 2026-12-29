@@ -13,9 +13,11 @@ public static class FederationPartnerEndpoints
 
         group.MapPost("/", async (
             CreateFederationPartnerRequest request,
+            HttpContext http,
             IFederationPartnerService service,
             CancellationToken ct) =>
         {
+            http.Response.Headers["Cache-Control"] = "no-store";
             var result = await service.CreatePartnerAsync(request, ct);
             return ToResult(result);
         }).WithName("CreateFederationPartner");
@@ -41,8 +43,9 @@ public static class FederationPartnerEndpoints
         }).WithName("ActivateFederationPartner");
 
         group.MapPost("/{partnerId:guid}/rotate-secret", async (
-            Guid partnerId, IFederationPartnerService service, CancellationToken ct) =>
+            Guid partnerId, HttpContext http, IFederationPartnerService service, CancellationToken ct) =>
         {
+            http.Response.Headers["Cache-Control"] = "no-store";
             var result = await service.RotateSecretAsync(partnerId, ct);
             return ToResult(result);
         }).WithName("RotateFederationPartnerSecret");
