@@ -37,7 +37,7 @@ public static partial class AdministrativeHierarchyEndpoints
                 return Results.BadRequest(new { error = "invalid_administrative_unit_type" });
 
             if (await db.AdministrativeUnitTypes.AnyAsync(type =>
-                type.Key == key || type.LevelOrder == request.LevelOrder, ct))
+                type.Key == key, ct))
                 return Results.Conflict(new { error = "administrative_unit_type_key_or_level_exists" });
 
             if (request.ParentTypeId is null && request.LevelOrder != 1)
