@@ -1,0 +1,396 @@
+openapi: 3.1.0
+info:
+  title: NEG Institution Import API
+  version: 1.0.0
+  description: Institution-scoped JSON import validation, idempotency, deduplication, and retry.
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: neg.example.gov
+security:
+  - negSession: []
+paths:
+  /api/v1/institutions/{institutionId}/imports/contracts:
+    get:
+      operationId: getImportContractCatalog
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: Supported import schema versions, domains, and limits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportContractCatalog'
+  /api/v1/institutions/{institutionId}/imports:
+    post:
+      operationId: createImportBatch
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateImportBatchRequest'
+      responses:
+        '201':
+          description: Batch accepted and validated; records include per-row validation status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchDetails'
+        '200':
+          description: Idempotent replay of the same request returns the existing batch.
+        '400':
+          description: Invalid batch, unsupported domain/schema, invalid classification, or size limit exceeded.
+        '403':
+          description: Missing imports:manage:any permission.
+        '409':
+          description: Idempotency key reused with different request content.
+    get:
+      operationId: listImportBatches
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+      responses:
+        '200':
+          description: Latest 100 import batches for the institution.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImportBatch'
+  /api/v1/institutions/{institutionId}/imports/{batchId}:
+    get:
+      operationId: getImportBatch
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: Batch summary and per-row validation/processing results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchDetails'
+        '404':
+          description: Batch not found in the current institution.
+  /api/v1/institutions/{institutionId}/imports/{batchId}/process:
+    post:
+      operationId: processImportBatch
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: Validated records processed into the institution staging sink.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchDetails'
+        '409':
+          description: Batch has no validated rows or is not processable.
+        '503':
+          description: Transient persistence failure; failed rows are recorded and may be retried.
+  /api/v1/institutions/{institutionId}/imports/{batchId}/retry:
+    post:
+      operationId: retryFailedImportRecords
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: Failed rows retried, up to three attempts per row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchDetails'
+        '409':
+          description: No failed rows remain or the maximum retry count has been reached.
+  /api/v1/institutions/{institutionId}/imports/{batchId}/attempts:
+    get:
+      operationId: listImportAttempts
+      parameters:
+        - $ref: '#/components/parameters/InstitutionId'
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: Append-only per-record processing attempt history.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImportAttempt'
+components:
+  securitySchemes:
+    negSession:
+      type: apiKey
+      in: cookie
+      name: __Host-NEG.Auth
+  parameters:
+    InstitutionId:
+      name: institutionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BatchId:
+      name: batchId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    CreateImportBatchRequest:
+      type: object
+      additionalProperties: false
+      required: [sourceSystem, dataDomain, schemaVersion, classification, mode, idempotencyKey, records]
+      properties:
+        sourceSystem:
+          type: string
+          pattern: '^[a-z][a-z0-9._-]{1,63}$'
+        dataDomain:
+          type: string
+          enum: [institution.reference, academic.term, course.catalog, learner.enrollment]
+        schemaVersion:
+          type: string
+          const: "1.0"
+        classification:
+          type: integer
+          enum: [1, 2, 3, 4]
+        mode:
+          type: integer
+          enum: [1, 2]
+          description: 1=CreateOnly, 2=Upsert.
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 128
+        records:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items:
+            $ref: '#/components/schemas/ImportRow'
+    ImportRow:
+      type: object
+      additionalProperties: false
+      required: [recordKey, payload]
+      properties:
+        recordKey:
+          type: string
+          pattern: '^[A-Za-z0-9._:-]{1,128}$'
+        payload:
+          type: object
+          description: Strict domain schema; max 64 KiB per row and 16 MiB per batch. Secret-like fields are rejected.
+    InstitutionReference:
+      type: object
+      additionalProperties: false
+      required: [externalReference, code, name, status]
+      properties:
+        externalReference:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive, archived]
+    AcademicTerm:
+      type: object
+      additionalProperties: false
+      required: [externalReference, code, name, startDate, endDate, status]
+      properties:
+        externalReference:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [active, inactive, archived]
+    CourseCatalogEntry:
+      type: object
+      additionalProperties: false
+      required: [externalReference, code, name, creditHours, status]
+      properties:
+        externalReference:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        creditHours:
+          type: integer
+          minimum: 1
+          maximum: 60
+        status:
+          type: string
+          enum: [active, inactive, archived]
+    LearnerEnrollment:
+      type: object
+      additionalProperties: false
+      required: [externalReference, learnerReference, termCode, courseCode, status]
+      properties:
+        externalReference:
+          type: string
+        learnerReference:
+          type: string
+          pattern: '^PSEUDO-[A-Za-z0-9_-]{8,58}$'
+        termCode:
+          type: string
+        courseCode:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive, archived]
+    ImportBatch:
+      type: object
+      required: [id, institutionId, sourceSystem, dataDomain, schemaVersion, classification, mode, status, totalRows, validRows, rejectedRows, importedRows, duplicateRows, updatedRows, conflictRows, failedRows, idempotencyKey, requestHash, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        institutionId:
+          type: string
+          format: uuid
+        sourceSystem:
+          type: string
+        dataDomain:
+          type: string
+        schemaVersion:
+          type: string
+        classification:
+          type: integer
+        mode:
+          type: integer
+        status:
+          type: integer
+          enum: [1, 2, 3, 4, 5, 6]
+        totalRows:
+          type: integer
+        validRows:
+          type: integer
+        rejectedRows:
+          type: integer
+        importedRows:
+          type: integer
+        duplicateRows:
+          type: integer
+        updatedRows:
+          type: integer
+        conflictRows:
+          type: integer
+        failedRows:
+          type: integer
+        idempotencyKey:
+          type: string
+        requestHash:
+          type: string
+        correlationId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ImportRecord:
+      type: object
+      required: [id, rowNumber, recordKey, status, attemptCount, validationErrors, payload]
+      properties:
+        id:
+          type: string
+          format: uuid
+        rowNumber:
+          type: integer
+        recordKey:
+          type: string
+        status:
+          type: integer
+          enum: [1, 2, 3, 4, 5, 6, 7, 8]
+        attemptCount:
+          type: integer
+        lastErrorCode:
+          type: string
+        validationErrors:
+          type: array
+          items:
+            type: string
+        payload:
+          type: object
+        processedAt:
+          type: string
+          format: date-time
+    ImportBatchDetails:
+      type: object
+      required: [batch, records]
+      properties:
+        batch:
+          $ref: '#/components/schemas/ImportBatch'
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportRecord'
+    ImportAttempt:
+      type: object
+      required: [id, recordId, attemptNumber, outcome, startedAt, completedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        recordId:
+          type: string
+          format: uuid
+        attemptNumber:
+          type: integer
+          minimum: 1
+          maximum: 3
+        outcome:
+          type: integer
+          enum: [1, 2, 3, 4, 5]
+        errorCode:
+          type: string
+        message:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+    ImportContractCatalog:
+      type: object
+      required: [currentSchemaVersion, supportedDomains, maximumRowsPerBatch, maximumPayloadBytes, maximumBatchBytes, maximumAttempts, supportedModes]
+      properties:
+        currentSchemaVersion:
+          type: string
+        supportedDomains:
+          type: array
+          items:
+            type: string
+        maximumRowsPerBatch:
+          type: integer
+        maximumPayloadBytes:
+          type: integer
+        maximumBatchBytes:
+          type: integer
+        maximumAttempts:
+          type: integer
+        supportedModes:
+          type: array
+          items:
+            type: string
