@@ -47,6 +47,17 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
         var replay = await service.CreateBatchAsync(actor, seed.InstitutionId, first, "neg020-replay");
         Assert.Equal(200, replay.StatusCode);
         Assert.Equal(created.Data.Batch.Id, replay.Data!.Batch.Id);
+        var reorderedReplay = new CreateImportBatchRequest(
+            first.SourceSystem, first.DataDomain, first.SchemaVersion, first.Classification, first.Mode,
+            first.IdempotencyKey,
+            [
+                Row("INST-001", """{"name":"Al-Nahda School","status":"active","code":"SCH-001","externalReference":"INST-001"}"""),
+                first.Records[1],
+                first.Records[2]
+            ]);
+        var canonicalReplay = await service.CreateBatchAsync(actor, seed.InstitutionId, reorderedReplay, "neg020-canonical-replay");
+        Assert.Equal(200, canonicalReplay.StatusCode);
+        Assert.Equal(created.Data.Batch.Id, canonicalReplay.Data!.Batch.Id);
 
         var changedPayload = new CreateImportBatchRequest(
             first.SourceSystem, first.DataDomain, first.SchemaVersion, first.Classification, first.Mode,
