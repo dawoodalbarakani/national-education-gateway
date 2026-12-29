@@ -11,9 +11,9 @@ public sealed class InstitutionTenantContextMiddleware(RequestDelegate next)
     public async Task InvokeAsync(
         HttpContext context,
         InstitutionTenantContext tenantContext,
-        IServiceProvider services,
-        CancellationToken cancellationToken)
+        IServiceProvider services)
     {
+        var cancellationToken = context.RequestAborted;
         var routeValue = context.GetRouteValue("institutionId")?.ToString();
         if (string.IsNullOrWhiteSpace(routeValue))
         {
