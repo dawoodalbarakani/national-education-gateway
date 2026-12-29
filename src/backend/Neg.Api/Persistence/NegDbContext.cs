@@ -635,7 +635,13 @@ public sealed class NegDbContext(
             entity.HasIndex(batch => new
                 { batch.InstitutionId, batch.SourceSystem, batch.DataDomain, batch.IdempotencyKey }).IsUnique();
             entity.HasIndex(batch => new { batch.InstitutionId, batch.CreatedAt });
-            entity.ToTable("ImportBatches");
+            entity.ToTable("ImportBatches", table =>
+            {
+                table.HasCheckConstraint("CK_ImportBatches_Classification", "\"Classification\" BETWEEN 1 AND 4");
+                table.HasCheckConstraint("CK_ImportBatches_Mode", "\"Mode\" BETWEEN 1 AND 2");
+                table.HasCheckConstraint("CK_ImportBatches_Status", "\"Status\" BETWEEN 1 AND 6");
+                table.HasCheckConstraint("CK_ImportBatches_TotalRows", "\"TotalRows\" BETWEEN 1 AND 5000");
+            });
         });
 
         builder.Entity<ImportRecord>(entity =>
@@ -656,7 +662,12 @@ public sealed class NegDbContext(
                 .HasForeignKey(record => record.InstitutionId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(record => new { record.BatchId, record.RowNumber }).IsUnique();
             entity.HasIndex(record => new { record.BatchId, record.Status });
-            entity.ToTable("ImportRecords");
+            entity.ToTable("ImportRecords", table =>
+            {
+                table.HasCheckConstraint("CK_ImportRecords_AttemptCount", "\"AttemptCount\" BETWEEN 0 AND 3");
+                table.HasCheckConstraint("CK_ImportRecords_RowNumber", "\"RowNumber\" BETWEEN 1 AND 5000");
+                table.HasCheckConstraint("CK_ImportRecords_Status", "\"Status\" BETWEEN 1 AND 8");
+            });
         });
 
         builder.Entity<ImportedRecord>(entity =>
@@ -695,7 +706,11 @@ public sealed class NegDbContext(
                 .HasForeignKey(attempt => attempt.InstitutionId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(attempt => new { attempt.RecordId, attempt.AttemptNumber }).IsUnique();
             entity.HasIndex(attempt => new { attempt.BatchId, attempt.StartedAt });
-            entity.ToTable("ImportAttempts");
+            entity.ToTable("ImportAttempts", table =>
+            {
+                table.HasCheckConstraint("CK_ImportAttempts_AttemptNumber", "\"AttemptNumber\" BETWEEN 1 AND 3");
+                table.HasCheckConstraint("CK_ImportAttempts_Outcome", "\"Outcome\" BETWEEN 1 AND 5");
+            });
         });
     }
 }
