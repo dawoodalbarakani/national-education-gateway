@@ -122,7 +122,7 @@ public sealed class OrganizationLifecycleTests : IClassFixture<NegApiFactory>
         HttpClient client, string entity, Guid id, string action, Guid? targetId = null)
     {
         var response = await client.PostAsJsonAsync(
-            $"/api/v1/registry/{entity}/{id}/lifecycle",
+            $"/api/v1/registry/lifecycle/{entity}/{id}",
             new { action, reason = $"Lifecycle action: {action}", targetId });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
