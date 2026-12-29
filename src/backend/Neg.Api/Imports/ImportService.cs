@@ -725,6 +725,6 @@ public sealed partial class ImportService(
     [GeneratedRegex("(?i)(password|secret|token|api[_-]?key|private[_-]?key|client[_-]?secret|credential)", RegexOptions.CultureInvariant)]
     private static partial Regex SensitivePropertyRegex();
 
-    [GeneratedRegex("(?i)(password|secret|token|api[_-]?key)\\s*[:=]", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("(?i)(password|secret|token|api[_-]?key|private[_-]?key|credential)\\s*[:=]", RegexOptions.CultureInvariant)]
     private static partial Regex CredentialLiteralRegex();
 }
