@@ -64,7 +64,9 @@ The national administration portal exposes a consolidated, read-only registry au
 - Access is restricted server-side to `PlatformAdministrator` and `CountryAdministrator`.
 - Optional filters: `recordType`, `action`, `from`, and `to` (ISO 8601 timestamps).
 - Supported record types are explicitly allow-listed: educational institutions, ministry authorities, administrative units, and the country deployment profile.
-- Results are ordered newest first and bounded to 50 by default, with a maximum of 100 events per request.
-- Invalid limits, unsupported record types, oversized action filters, and reversed date ranges return HTTP 400.
+- Results are ordered newest first and use cursor pagination: 50 events by default, maximum 100 per page.
+- The response includes `hasMore` and an opaque `nextCursor`; pass that value as `cursor` to retrieve the next older page. The cursor is bound to the last event's timestamp and ID, preserving stable ordering when timestamps collide.
+- Keep the same filters and page size when following a cursor. Start a new query without a cursor when filters change.
+- Invalid limits, unsupported record types, oversized action filters, reversed date ranges, and malformed cursors return HTTP 400.
 - The response contains registry audit metadata only. It does not query institutional operational tables, learner/staff records, connector credentials, or import payloads.
 - The endpoint is intended for national oversight and incident traceability; it is read-only and does not alter audit records.

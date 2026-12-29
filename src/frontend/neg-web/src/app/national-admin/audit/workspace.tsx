@@ -21,7 +21,13 @@ type AuditEvent = {
   occurredAt: string;
 };
 
-type AuditResponse = { count: number; limit: number; items: AuditEvent[] };
+type AuditResponse = {
+  count: number;
+  limit: number;
+  hasMore: boolean;
+  nextCursor: string | null;
+  items: AuditEvent[];
+};
 type Filters = { recordType: string; action: string; from: string; to: string };
 
 const recordLabels: Record<string, string> = {
@@ -49,7 +55,7 @@ export default function NationalAuditWorkspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = useCallback(async (next: Filters) => {
+  const load = useCallback(async (next: Filters, cursor?: string | null) => {
     setLoading(true);
     setError("");
     const params = new URLSearchParams({ limit: "100" });
@@ -57,6 +63,7 @@ export default function NationalAuditWorkspace() {
     if (next.action.trim()) params.set("action", next.action.trim());
     if (next.from) params.set("from", new Date(next.from).toISOString());
     if (next.to) params.set("to", new Date(next.to).toISOString());
+    if (cursor) params.set("cursor", cursor);
     try {
       const response = await fetch("/api/v1/admin/audit/registry?" + params.toString(), {
         credentials: "include",
@@ -69,7 +76,9 @@ export default function NationalAuditWorkspace() {
         const payload = await response.json().catch(() => null) as { error?: string } | null;
         throw new Error(payload?.error === "invalid_audit_date_range"
           ? "تاريخ البداية يجب ألا يتجاوز تاريخ النهاية."
-          : "تعذر تحميل سجل التدقيق (HTTP " + response.status + ").");
+          : payload?.error === "invalid_audit_cursor"
+            ? "مؤشر الانتقال غير صالح. أعد تحميل سجل التدقيق."
+            : "تعذر تحميل سجل التدقيق (HTTP " + response.status + ").");
       }
       setData(await response.json() as AuditResponse);
     } catch (caught) {
@@ -134,7 +143,7 @@ export default function NationalAuditWorkspace() {
       <section className={styles.results} aria-label="أحداث التدقيق">
         <div className={styles.resultHeading}>
           <h2>الأحداث المسجلة</h2>
-          <span>{data ? data.count.toLocaleString("ar") + " حدث · حد العرض ١٠٠" : "—"}</span>
+          <span>{data ? data.count.toLocaleString("ar") + " حدث في هذه الصفحة · " + (data.hasMore ? "توجد صفحات أقدم" : "نهاية النتائج") : "—"}</span>
         </div>
         {loading ? <p className={styles.empty} role="status">جارٍ تحميل سجل التدقيق...</p>
           : !data || data.items.length === 0 ? <p className={styles.empty}>لا توجد أحداث مطابقة لمعايير التصفية.</p>
@@ -155,6 +164,13 @@ export default function NationalAuditWorkspace() {
               </li>
             ))}
           </ol>}
+        {data?.hasMore && data.nextCursor && (
+          <div className={styles.resultHeading}>
+            <button className={styles.secondary} type="button" onClick={() => void load(filters, data.nextCursor)} disabled={loading}>
+              عرض الأحداث الأقدم
+            </button>
+          </div>
+        )}
       </section>
       <footer className={styles.footer}>بوابة التعليم الوطنية · بيانات السجل المرجعي فقط · لا يتضمن العرض بيانات تشغيل المؤسسات أو المتعلمين</footer>
     </main>
