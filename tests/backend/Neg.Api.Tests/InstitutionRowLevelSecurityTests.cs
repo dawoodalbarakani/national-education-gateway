@@ -62,17 +62,25 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
             policyCommand.Parameters.AddWithValue("table", table);
             Assert.True((bool)(await policyCommand.ExecuteScalarAsync())!, $"{table} must ENABLE and FORCE RLS.");
 
+            var selectPolicy = table.StartsWith("Federation", StringComparison.Ordinal)
+                ? "federation_tenant_select"
+                : "institution_tenant_isolation";
             await using var definitionCommand = new NpgsqlCommand(
                 "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
-                "AND tablename = @table AND policyname = 'institution_tenant_isolation'", connection);
+                "AND tablename = @table AND policyname = @policy", connection);
             definitionCommand.Parameters.AddWithValue("table", table);
+            definitionCommand.Parameters.AddWithValue("policy", selectPolicy);
             Assert.Equal(1L, (long)(await definitionCommand.ExecuteScalarAsync())!);
-            if (table == "DataSharingAuditEvents")
+            if (table is "DataSharingAuditEvents" or "FederationExchangeRecords" or "FederationExchangeAuditEvents")
             {
+                var insertPolicy = table.StartsWith("Federation", StringComparison.Ordinal)
+                    ? "federation_tenant_insert"
+                    : "institution_tenant_insert";
                 await using var insertPolicyCommand = new NpgsqlCommand(
                     "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
-                    "AND tablename = @table AND policyname = 'institution_tenant_insert'", connection);
+                    "AND tablename = @table AND policyname = @policy", connection);
                 insertPolicyCommand.Parameters.AddWithValue("table", table);
+                insertPolicyCommand.Parameters.AddWithValue("policy", insertPolicy);
                 Assert.Equal(1L, (long)(await insertPolicyCommand.ExecuteScalarAsync())!);
             }
 
