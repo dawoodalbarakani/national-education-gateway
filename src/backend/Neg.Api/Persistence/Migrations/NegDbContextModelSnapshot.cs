@@ -116,7 +116,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<Guid?>("DepartmentId");
             entity.Property<DateTimeOffset?>("ExpiresAt").HasColumnType("timestamp with time zone");
             entity.Property<Guid>("InstitutionId");
-            entity.Property<int>("Status");
+            entity.Property<InstitutionMembershipStatus>("Status").HasColumnType("integer");
             entity.Property<Guid>("UserId");
             entity.HasKey("Id");
             entity.HasAlternateKey("Id", "InstitutionId");
