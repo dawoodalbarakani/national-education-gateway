@@ -83,6 +83,17 @@ public sealed partial class FederationExchangeService(
         var now = DateTimeOffset.UtcNow;
         if (policy is null)
         {
+            database.FederationExchangeAuditEvents.Add(new FederationExchangeAuditEvent
+            {
+                Id = Guid.NewGuid(),
+                PartnerId = federationContext.PartnerId!.Value,
+                SourceInstitutionId = request.SourceInstitutionId,
+                DestinationInstitutionId = destinationId,
+                Action = "denied",
+                ReasonCode = "no_active_sharing_policy",
+                CorrelationId = Limit(correlationId, 64),
+                OccurredAt = now
+            });
             AddDecisionAudit(request.SourceInstitutionId, destinationId, null,
                 "denied", "no_active_sharing_policy", "No active owner-approved policy matched the exchange.", correlationId, now);
             await database.SaveChangesAsync(cancellationToken);
