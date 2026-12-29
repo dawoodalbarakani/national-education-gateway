@@ -89,7 +89,7 @@ public sealed class EducationalInstitutionRegistryTests : IClassFixture<NegApiFa
         var lifecycleActivated = await client.PostAsJsonAsync(
             $"/api/v1/registry/lifecycle/institutions/{institutionId}",
             new { action = "activate", reason = "Institution ready to operate" });
-        Assert.Equal(HttpStatusCode.OK, activated.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, lifecycleActivated.StatusCode);
 
         var suspended = await client.PostAsJsonAsync(
             $"/api/v1/registry/institutions/{institutionId}/suspend",
