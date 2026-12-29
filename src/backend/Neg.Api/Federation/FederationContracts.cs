@@ -49,6 +49,8 @@ public sealed record FederationExchangeReceipt(
 
 public sealed record FederationExchangeDto(
     Guid ExchangeId,
+    string Status,
+    string ContractVersion,
     Guid SourceInstitutionId,
     Guid DestinationInstitutionId,
     string DataDomain,
