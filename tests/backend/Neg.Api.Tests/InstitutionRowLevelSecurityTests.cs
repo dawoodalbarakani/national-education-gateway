@@ -28,6 +28,7 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
     public async Task Runtime_role_is_forced_through_RLS_and_cannot_read_or_write_another_tenant()
     {
         await EnsureDatabaseAsync();
+        await ProvisionRuntimeRoleAsync();
         var connectionString = Environment.GetEnvironmentVariable("NEG_RLS_TEST_DATABASE");
         Assert.False(string.IsNullOrWhiteSpace(connectionString),
             "NEG_RLS_TEST_DATABASE must point to a non-superuser, non-BYPASSRLS runtime role.");
@@ -193,6 +194,29 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
     {
         await using var command = new NpgsqlCommand($"SELECT COUNT(*) FROM \"{table}\"", connection, transaction);
         return (long)(await command.ExecuteScalarAsync())!;
+    }
+
+    private async Task ProvisionRuntimeRoleAsync()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
+        await database.Database.ExecuteSqlRawAsync("""
+            DO $
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'neg_runtime') THEN
+                    CREATE ROLE neg_runtime LOGIN PASSWORD 'neg_runtime_test'
+                        NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+                ELSE
+                    ALTER ROLE neg_runtime WITH LOGIN PASSWORD 'neg_runtime_test'
+                        NOSUPERUSER NOBYPASSRLS;
+                END IF;
+            END
+            $;
+            GRANT CONNECT ON DATABASE neg_test TO neg_runtime;
+            GRANT USAGE ON SCHEMA public TO neg_runtime;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO neg_runtime;
+            GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO neg_runtime;
+            """);
     }
 
     private async Task EnsureDatabaseAsync()
