@@ -317,6 +317,61 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             });
         });
 
+        modelBuilder.Entity<EducationalInstitutionType>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<string>("Key").IsRequired().HasMaxLength(48).HasColumnType("character varying(48)");
+            entity.Property<string>("Name").IsRequired().HasMaxLength(120).HasColumnType("character varying(120)");
+            entity.HasKey("Id");
+            entity.HasIndex("Key").IsUnique();
+            entity.ToTable("EducationalInstitutionTypes");
+        });
+
+        modelBuilder.Entity<EducationalInstitution>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<Guid?>("AdministrativeUnitId");
+            entity.Property<string>("Code").IsRequired().HasMaxLength(32).HasColumnType("character varying(32)");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<string>("DisplayName").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+            entity.Property<Guid>("InstitutionTypeId");
+            entity.Property<Guid>("MinistryAuthorityId");
+            entity.Property<string>("OfficialName").IsRequired().HasMaxLength(200).HasColumnType("character varying(200)");
+            entity.Property<string>("OwnerName").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+            entity.Property<InstitutionOwnershipType>("OwnershipType").HasColumnType("integer");
+            entity.Property<RegistryStatus>("Status").HasColumnType("integer");
+            entity.Property<DateOnly>("ValidFrom").HasColumnType("date");
+            entity.Property<DateOnly?>("ValidTo").HasColumnType("date");
+            entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("Version").IsConcurrencyToken();
+            entity.HasKey("Id");
+            entity.HasIndex("Code").IsUnique();
+            entity.HasIndex("InstitutionTypeId");
+            entity.HasIndex("MinistryAuthorityId", "Status");
+            entity.HasIndex("AdministrativeUnitId", "Status");
+            entity.ToTable("EducationalInstitutions", table =>
+            {
+                table.HasCheckConstraint("CK_EducationalInstitutions_Validity",
+                    "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\"");
+            });
+        });
+
+        modelBuilder.Entity<EducationalInstitution>()
+            .HasOne<EducationalInstitutionType>().WithMany()
+            .HasForeignKey("InstitutionTypeId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<EducationalInstitution>()
+            .HasOne<MinistryAuthority>().WithMany()
+            .HasForeignKey("MinistryAuthorityId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<EducationalInstitution>()
+            .HasOne<AdministrativeUnit>().WithMany()
+            .HasForeignKey("AdministrativeUnitId")
+            .OnDelete(DeleteBehavior.Restrict);
+
         modelBuilder.Entity<AdministrativeUnitType>()
             .HasOne<AdministrativeUnitType>().WithMany()
             .HasForeignKey("ParentTypeId")
