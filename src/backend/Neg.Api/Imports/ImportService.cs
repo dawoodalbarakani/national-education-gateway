@@ -564,8 +564,8 @@ public sealed partial class ImportService(
         value = string.Empty;
         if (!payload.TryGetProperty(name, out var element) || element.ValueKind != JsonValueKind.String)
             return false;
-        value = element.GetString() ?? string.Empty;
-        return value.Length >= minLength && value.Length <= maxLength;
+        value = element.GetString()?.Trim() ?? string.Empty;
+        return !string.IsNullOrWhiteSpace(value) && value.Length >= minLength && value.Length <= maxLength;
     }
 
     private static bool ValidStatus(string status) => status is "active" or "inactive" or "archived";
