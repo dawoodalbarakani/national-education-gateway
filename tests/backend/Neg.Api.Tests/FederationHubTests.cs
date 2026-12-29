@@ -262,24 +262,16 @@ public sealed class FederationHubTests : IClassFixture<NegApiFactory>
         bool includeForbiddenField = false,
         string studentReference = "PSEUDO123456")
     {
-        var payload = includeForbiddenField
-            ? System.Text.Json.JsonDocument.Parse($"""
-                {
-                  "studentReference": "{{studentReference}}",
-                  "sendingInstitutionCode": "{{sourceCode}}",
-                  "receivingInstitutionCode": "{{destinationCode}}",
-                  "transferEffectiveDate": "2026-12-29",
-                  "nationalId": "123456789"
-                }
-                """)
-            : System.Text.Json.JsonDocument.Parse($"""
-                {
-                  "studentReference": "{{studentReference}}",
-                  "sendingInstitutionCode": "{{sourceCode}}",
-                  "receivingInstitutionCode": "{{destinationCode}}",
-                  "transferEffectiveDate": "2026-12-29"
-                }
-                """);
+        var payloadFields = new Dictionary<string, object>
+        {
+            ["studentReference"] = studentReference,
+            ["sendingInstitutionCode"] = sourceCode,
+            ["receivingInstitutionCode"] = destinationCode,
+            ["transferEffectiveDate"] = "2026-12-29"
+        };
+        if (includeForbiddenField) payloadFields["nationalId"] = "123456789";
+        using var payload = System.Text.Json.JsonDocument.Parse(
+            System.Text.Json.JsonSerializer.Serialize(payloadFields));
         return new FederationExchangeRequest(
             sourceId, "student.transfer", "student-transfer",
             (int)DataClassification.Confidential, 30, "1.0", idempotencyKey, payload.RootElement.Clone());
