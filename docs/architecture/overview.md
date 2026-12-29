@@ -47,3 +47,8 @@ These capabilities are introduced through their dedicated delivery issues.
 ## Educational institution registry
 
 The country deployment also owns its educational institution registry: institutions have deployment-unique codes, configurable types, authority and optional administrative-area references, controlled lifecycle transitions, and append-only audit history. This is a national reference registry, not a replacement for institutional SIS/ERP/LMS systems. See [institution registry governance](educational-institution-registry.md).
+
+
+## Organization lifecycle
+
+Ministry authorities and educational institutions follow a governed lifecycle (draft, approval, activation, suspension, merge, and closure). Lifecycle transitions are role/MFA protected, concurrency-versioned, and audited; merge targets remain explicitly linked rather than deleted. See [organization lifecycle governance](../security/organization-lifecycle.md).
