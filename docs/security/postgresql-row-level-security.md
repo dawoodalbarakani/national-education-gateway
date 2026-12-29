@@ -54,3 +54,8 @@ The tenant GUC is a trusted application context, not an independent identity pro
 ## Migration
 
 Migration 20261229080000_EnableInstitutionRowLevelSecurity enables and forces the policies. The down migration removes the policies and disables RLS; rolling back removes a defense-in-depth security boundary and requires explicit operational authorization. Apply migrations through the controlled deployment process and verify the runtime role's rolsuper and rolbypassrls flags after provisioning.
+
+
+## Data governance tables
+
+The data-sharing policy, request, and audit tables added in migration 20261229090000 also use RLS. Policy rows are readable by owner and recipient but writable only by the owner; requests are scoped to requester/owner; audit rows are SELECT/INSERT only and have no UPDATE or DELETE policy.
