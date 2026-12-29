@@ -151,8 +151,8 @@ public static partial class EducationalInstitutionEndpoints
             var institution = await db.EducationalInstitutions
                 .SingleOrDefaultAsync(item => item.Id == institutionId, ct);
             if (institution is null) return Results.NotFound();
-            if (institution.Status == RegistryStatus.Archived)
-                return Results.Conflict(new { error = "archived_institution_is_immutable" });
+            if (institution.Status != RegistryStatus.Draft)
+                return Results.Conflict(new { error = "institution_must_be_draft_for_edit" });
 
             var officialName = request.OfficialName?.Trim();
             var displayName = request.DisplayName?.Trim();
