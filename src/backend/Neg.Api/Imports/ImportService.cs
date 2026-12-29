@@ -657,7 +657,7 @@ public sealed partial class ImportService(
 
     private static ImportAttemptDto ToAttemptDto(ImportAttempt attempt) => new(
         attempt.Id, attempt.RecordId, attempt.AttemptNumber, attempt.Outcome,
-        attempt.ErrorCode, attempt.Message, attempt.StartedAt, attempt.CompletedAt);
+        attempt.ErrorCode, attempt.Message, attempt.CorrelationId, attempt.StartedAt, attempt.CompletedAt);
 
     private static string? Limit(string? value, int maxLength) =>
         string.IsNullOrWhiteSpace(value) ? null : value[..Math.Min(value.Length, maxLength)];
