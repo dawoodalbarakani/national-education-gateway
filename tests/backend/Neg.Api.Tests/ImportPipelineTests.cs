@@ -195,6 +195,42 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
         Assert.Equal(2, retryAttempts.Data!.Count);
         Assert.Contains(retryAttempts.Data, attempt => attempt.Outcome == ImportAttemptOutcome.Failed);
         Assert.Contains(retryAttempts.Data, attempt => attempt.Outcome == ImportAttemptOutcome.Imported);
+
+        var exhaustedBatch = await CreateBatchAsync(service, actor, seed.InstitutionId,
+            "import-idempotency-0014", ImportMode.CreateOnly,
+            Row("INST-014", """{"externalReference":"INST-014","code":"SCH-014","name":"Retry Exhausted School","status":"active"}"""));
+        var exhaustedRecordId = exhaustedBatch.Data!.Records[0].Id;
+        await using (var exhaustedScope = _factory.Services.CreateAsyncScope())
+        {
+            var database = exhaustedScope.ServiceProvider.GetRequiredService<NegDbContext>();
+            var batch = await database.ImportBatches.SingleAsync(item => item.Id == exhaustedBatch.Data.Batch.Id);
+            var record = await database.ImportRecords.SingleAsync(item => item.Id == exhaustedRecordId);
+            batch.Status = ImportBatchStatus.Failed;
+            record.Status = ImportRecordStatus.Failed;
+            record.AttemptCount = 3;
+            record.LastErrorCode = "transient_persistence_failure";
+            for (var attemptNumber = 1; attemptNumber <= 3; attemptNumber++)
+            {
+                database.ImportAttempts.Add(new ImportAttempt
+                {
+                    Id = Guid.NewGuid(),
+                    BatchId = batch.Id,
+                    RecordId = record.Id,
+                    InstitutionId = seed.InstitutionId,
+                    AttemptNumber = attemptNumber,
+                    Outcome = ImportAttemptOutcome.Failed,
+                    ErrorCode = "transient_persistence_failure",
+                    Message = "Retry limit fixture",
+                    StartedAt = DateTimeOffset.UtcNow.AddMinutes(-attemptNumber),
+                    CompletedAt = DateTimeOffset.UtcNow.AddMinutes(-attemptNumber)
+                });
+            }
+            await database.SaveChangesAsync();
+        }
+        var exhaustedRetry = await service.RetryFailedAsync(actor, seed.InstitutionId,
+            exhaustedBatch.Data.Batch.Id, "neg020-retry-exhausted");
+        Assert.Equal(409, exhaustedRetry.StatusCode);
+        Assert.Equal("maximum_import_attempts_exceeded", exhaustedRetry.ErrorCode);
     }
 
     [Fact]
