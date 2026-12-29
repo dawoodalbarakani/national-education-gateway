@@ -16,6 +16,7 @@ public sealed record CreateImportBatchRequest(
 public sealed record ImportBatchDto(
     Guid Id,
     Guid InstitutionId,
+    Guid CreatedByUserId,
     string SourceSystem,
     string DataDomain,
     string SchemaVersion,
