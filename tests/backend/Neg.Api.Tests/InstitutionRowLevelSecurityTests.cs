@@ -201,7 +201,7 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
         await using var scope = _factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
         await database.Database.ExecuteSqlRawAsync("""
-            DO $
+            DO $neg$
             BEGIN
                 IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'neg_runtime') THEN
                     CREATE ROLE neg_runtime LOGIN PASSWORD 'neg_runtime_test'
@@ -211,7 +211,7 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                         NOSUPERUSER NOBYPASSRLS;
                 END IF;
             END
-            $;
+            $neg$;
             GRANT CONNECT ON DATABASE neg_test TO neg_runtime;
             GRANT USAGE ON SCHEMA public TO neg_runtime;
             GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO neg_runtime;
