@@ -105,6 +105,7 @@ public sealed class ImportAttempt
     public Guid BatchId { get; set; }
     public Guid RecordId { get; set; }
     public Guid InstitutionId { get; set; }
+    public Guid ActorUserId { get; set; }
     public int AttemptNumber { get; set; }
     public ImportAttemptOutcome Outcome { get; set; }
     public string? ErrorCode { get; set; }
