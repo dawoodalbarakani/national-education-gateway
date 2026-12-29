@@ -86,6 +86,7 @@ public sealed class PersistenceTests : IClassFixture<NegApiFactory>
         Assert.Contains("20261229040000_AddCountryMinistryRegistry", appliedMigrations);
         Assert.Contains("20261229050000_AddAdministrativeHierarchy", appliedMigrations);
         Assert.Contains("20261229060000_AddEducationalInstitutionRegistry", appliedMigrations);
+        Assert.Contains("20261229070000_AddOrganizationLifecycleManagement", appliedMigrations);
         Assert.Contains("20261229030000_AddMembershipLifecycle", appliedMigrations);
     }
 }
