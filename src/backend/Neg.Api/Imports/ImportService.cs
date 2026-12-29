@@ -14,7 +14,8 @@ public sealed partial class ImportService(
     NegDbContext database,
     IInstitutionAuthorizationService authorizationService,
     IHttpContextAccessor httpContextAccessor,
-    IInstitutionTenantContext tenantContext) : IImportService
+    IInstitutionTenantContext tenantContext,
+    ILogger<ImportService> logger) : IImportService
 {
     private const string CurrentSchemaVersion = "1.0";
     private const int MaximumRows = 5000;
@@ -386,8 +387,9 @@ public sealed partial class ImportService(
                 await transaction.ReleaseSavepointAsync(savepointName, cancellationToken);
             return Success(await GetDetailsAsync(batch, cancellationToken), 200);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception)
         {
+            logger.LogError(exception, "Import processing persistence failure for batch {BatchId} in institution {InstitutionId}", batchId, institutionId);
             if (ownsTransaction)
             {
                 await transaction.RollbackAsync(CancellationToken.None);
