@@ -282,6 +282,7 @@ app.MapInstitutionMembershipEndpoints();
 app.MapCountryRegistryEndpoints();
 app.MapNationalDashboardEndpoints();
 app.MapNationalInstitutionSearchEndpoints();
+app.MapNationalInstitutionAuditEndpoints();
 app.MapAdministrativeHierarchyEndpoints();
 app.MapEducationalInstitutionEndpoints();
 app.MapOrganizationLifecycleEndpoints();
