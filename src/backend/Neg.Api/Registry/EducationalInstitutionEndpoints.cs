@@ -24,6 +24,7 @@ public static partial class EducationalInstitutionEndpoints
         group.MapPost("/types", async (
             EducationalInstitutionTypeRequest request,
             ClaimsPrincipal principal,
+            HttpContext http,
             NegDbContext db,
             CancellationToken ct) =>
         {
@@ -41,6 +42,14 @@ public static partial class EducationalInstitutionEndpoints
                 Id = Guid.NewGuid(), Key = key, Name = name, CreatedAt = DateTimeOffset.UtcNow
             };
             db.EducationalInstitutionTypes.Add(type);
+            db.RegistryAuditEvents.Add(new RegistryAuditEvent
+            {
+                Id = Guid.NewGuid(), RecordType = "EducationalInstitutionType",
+                RecordId = type.Id.ToString("D"), Action = "created", ActorUserId = ActorId(principal)!.Value,
+                NewStatus = RegistryStatus.Active, ReasonCode = "educational_institution_type_created",
+                CorrelationId = http.TraceIdentifier[..Math.Min(64, http.TraceIdentifier.Length)],
+                OccurredAt = type.CreatedAt
+            });
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException) { return Results.Conflict(new { error = "institution_type_key_exists" }); }
             return Results.Created($"/api/v1/registry/institutions/types/{type.Id}", type);
@@ -89,15 +98,15 @@ public static partial class EducationalInstitutionEndpoints
             var ministry = await db.MinistryAuthorities.AsNoTracking()
                 .SingleOrDefaultAsync(item => item.Id == request.MinistryAuthorityId, ct);
             if (ministry is null) return Results.BadRequest(new { error = "ministry_authority_not_found" });
-            if (ministry.Status != RegistryStatus.Active)
-                return Results.Conflict(new { error = "ministry_authority_not_active" });
+            if (!IsCurrent(ministry.Status, ministry.ValidFrom, ministry.ValidTo))
+                return Results.Conflict(new { error = "ministry_authority_not_active_or_effective" });
             if (request.AdministrativeUnitId is not null)
             {
                 var unit = await db.AdministrativeUnits.AsNoTracking()
                     .SingleOrDefaultAsync(item => item.Id == request.AdministrativeUnitId, ct);
                 if (unit is null) return Results.BadRequest(new { error = "administrative_unit_not_found" });
-                if (unit.Status != RegistryStatus.Active)
-                    return Results.Conflict(new { error = "administrative_unit_not_active" });
+                if (!IsCurrent(unit.Status, unit.ValidFrom, unit.ValidTo))
+                    return Results.Conflict(new { error = "administrative_unit_not_active_or_effective" });
             }
             if (await db.EducationalInstitutions.AnyAsync(item => item.Code == code, ct))
                 return Results.Conflict(new { error = "institution_code_exists" });
@@ -253,6 +262,12 @@ public static partial class EducationalInstitutionEndpoints
             CorrelationId = string.IsNullOrWhiteSpace(correlationId) ? null : correlationId[..Math.Min(64, correlationId.Length)],
             OccurredAt = occurredAt
         });
+    }
+
+    private static bool IsCurrent(RegistryStatus status, DateOnly validFrom, DateOnly? validTo)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return status == RegistryStatus.Active && validFrom <= today && (validTo is null || validTo >= today);
     }
 
     private static Guid? ActorId(ClaimsPrincipal principal) =>
