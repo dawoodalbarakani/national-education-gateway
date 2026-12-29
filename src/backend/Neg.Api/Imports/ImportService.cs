@@ -37,7 +37,7 @@ public sealed partial class ImportService(
             return Failure<ImportBatchDetailsDto>(404, "tenant_context_mismatch");
         if (!ValidBatchRequest(request))
             return Failure<ImportBatchDetailsDto>(400, "invalid_import_batch");
-        if (!await IsAuthorizedAsync(actor, institutionId, null, "manage", correlationId, cancellationToken))
+        if (!await IsAuthorizedAsync(actor, institutionId, null, request.Classification, "manage", correlationId, cancellationToken))
             return Failure<ImportBatchDetailsDto>(403, "import_management_forbidden");
 
         var sourceSystem = request.SourceSystem.Trim().ToLowerInvariant();
@@ -139,11 +139,21 @@ public sealed partial class ImportService(
             return Failure<IReadOnlyList<ImportBatchDto>>(401, "unauthenticated");
         if (!TenantMatches(actor, institutionId))
             return Failure<IReadOnlyList<ImportBatchDto>>(404, "tenant_context_mismatch");
-        if (!await IsAuthorizedAsync(actor, institutionId, null, "read", correlationId, cancellationToken))
+        if (!await IsAuthorizedAsync(actor, institutionId, null, 1, "read", correlationId, cancellationToken))
             return Failure<IReadOnlyList<ImportBatchDto>>(403, "import_read_forbidden");
 
+        var actorId = ActorId(actor)!.Value;
+        var now = DateTimeOffset.UtcNow;
+        var clearanceLevel = await database.InstitutionMemberships.AsNoTracking()
+            .Where(membership => membership.UserId == actorId
+                && membership.InstitutionId == institutionId
+                && membership.Status == InstitutionMembershipStatus.Active
+                && membership.ValidFrom <= now
+                && (membership.ExpiresAt == null || membership.ExpiresAt > now))
+            .Select(membership => membership.ClearanceLevel)
+            .SingleOrDefaultAsync(cancellationToken);
         var batches = await database.ImportBatches.AsNoTracking()
-            .Where(batch => batch.InstitutionId == institutionId)
+            .Where(batch => batch.InstitutionId == institutionId && batch.Classification <= clearanceLevel)
             .OrderByDescending(batch => batch.CreatedAt)
             .Take(100)
             .ToListAsync(cancellationToken);
@@ -160,12 +170,11 @@ public sealed partial class ImportService(
         if (ActorId(actor) is null) return Failure<ImportBatchDetailsDto>(401, "unauthenticated");
         if (!TenantMatches(actor, institutionId))
             return Failure<ImportBatchDetailsDto>(404, "tenant_context_mismatch");
-        if (!await IsAuthorizedAsync(actor, institutionId, batchId, "read", correlationId, cancellationToken))
-            return Failure<ImportBatchDetailsDto>(403, "import_read_forbidden");
-
         var batch = await database.ImportBatches.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == batchId && item.InstitutionId == institutionId, cancellationToken);
         if (batch is null) return Failure<ImportBatchDetailsDto>(404, "import_batch_not_found");
+        if (!await IsAuthorizedAsync(actor, institutionId, batchId, batch.Classification, "read", correlationId, cancellationToken))
+            return Failure<ImportBatchDetailsDto>(403, "import_read_forbidden");
         return Success(await GetDetailsAsync(batch, cancellationToken), 200);
     }
 
@@ -190,11 +199,12 @@ public sealed partial class ImportService(
             return Failure<IReadOnlyList<ImportAttemptDto>>(401, "unauthenticated");
         if (!TenantMatches(actor, institutionId))
             return Failure<IReadOnlyList<ImportAttemptDto>>(404, "tenant_context_mismatch");
-        if (!await IsAuthorizedAsync(actor, institutionId, batchId, "read", correlationId, cancellationToken))
-            return Failure<IReadOnlyList<ImportAttemptDto>>(403, "import_read_forbidden");
-        if (!await database.ImportBatches.AsNoTracking().AnyAsync(batch =>
-            batch.Id == batchId && batch.InstitutionId == institutionId, cancellationToken))
+        var batch = await database.ImportBatches.AsNoTracking().SingleOrDefaultAsync(item =>
+            item.Id == batchId && item.InstitutionId == institutionId, cancellationToken);
+        if (batch is null)
             return Failure<IReadOnlyList<ImportAttemptDto>>(404, "import_batch_not_found");
+        if (!await IsAuthorizedAsync(actor, institutionId, batchId, batch.Classification, "read", correlationId, cancellationToken))
+            return Failure<IReadOnlyList<ImportAttemptDto>>(403, "import_read_forbidden");
 
         var attempts = await database.ImportAttempts.AsNoTracking()
             .Where(attempt => attempt.BatchId == batchId && attempt.InstitutionId == institutionId)
@@ -225,12 +235,11 @@ public sealed partial class ImportService(
         if (actorId is null) return Failure<ImportBatchDetailsDto>(401, "unauthenticated");
         if (!TenantMatches(actor, institutionId))
             return Failure<ImportBatchDetailsDto>(404, "tenant_context_mismatch");
-        if (!await IsAuthorizedAsync(actor, institutionId, batchId, "manage", correlationId, cancellationToken))
-            return Failure<ImportBatchDetailsDto>(403, "import_management_forbidden");
-
         var batch = await database.ImportBatches
             .SingleOrDefaultAsync(item => item.Id == batchId && item.InstitutionId == institutionId, cancellationToken);
         if (batch is null) return Failure<ImportBatchDetailsDto>(404, "import_batch_not_found");
+        if (!await IsAuthorizedAsync(actor, institutionId, batchId, batch.Classification, "manage", correlationId, cancellationToken))
+            return Failure<ImportBatchDetailsDto>(403, "import_management_forbidden");
         if (batch.Status == ImportBatchStatus.Completed && !retryOnly)
             return Success(await GetDetailsAsync(batch, cancellationToken), 200);
         if (batch.Status == ImportBatchStatus.Rejected)
@@ -442,13 +451,14 @@ public sealed partial class ImportService(
         ClaimsPrincipal actor,
         Guid institutionId,
         Guid? resourceId,
+        int classification,
         string action,
         string? correlationId,
         CancellationToken cancellationToken)
     {
         var decision = await authorizationService.EvaluateAsync(
             actor,
-            new InstitutionAuthorizationResource(institutionId, resourceId, null, null, 0, correlationId),
+            new InstitutionAuthorizationResource(institutionId, resourceId, null, null, classification, correlationId),
             "imports",
             action,
             cancellationToken);
