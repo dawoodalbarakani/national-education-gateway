@@ -64,6 +64,15 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                 "AND tablename = @table AND policyname = 'institution_tenant_isolation'", connection);
             definitionCommand.Parameters.AddWithValue("table", table);
             Assert.Equal(1L, (long)(await definitionCommand.ExecuteScalarAsync())!);
+            if (table == "DataSharingAuditEvents")
+            {
+                await using var insertPolicyCommand = new NpgsqlCommand(
+                    "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
+                    "AND tablename = @table AND policyname = 'institution_tenant_insert'", connection);
+                insertPolicyCommand.Parameters.AddWithValue("table", table);
+                Assert.Equal(1L, (long)(await insertPolicyCommand.ExecuteScalarAsync())!);
+            }
+
         }
 
         await using (var transaction = await connection.BeginTransactionAsync())
