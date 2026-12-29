@@ -83,11 +83,6 @@ public sealed class AddAdministrativeHierarchy : Migration
             column: "Key",
             unique: true);
         migrationBuilder.CreateIndex(
-            name: "IX_AdministrativeUnitTypes_LevelOrder",
-            table: "AdministrativeUnitTypes",
-            column: "LevelOrder",
-            unique: true);
-        migrationBuilder.CreateIndex(
             name: "IX_AdministrativeUnitTypes_ParentTypeId",
             table: "AdministrativeUnitTypes",
             column: "ParentTypeId");
