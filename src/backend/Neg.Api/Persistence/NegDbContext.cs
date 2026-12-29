@@ -694,6 +694,7 @@ public sealed class NegDbContext(
         builder.Entity<ImportAttempt>(entity =>
         {
             entity.HasKey(attempt => attempt.Id);
+            entity.Property(attempt => attempt.ActorUserId).IsRequired();
             entity.Property(attempt => attempt.Outcome).IsRequired();
             entity.Property(attempt => attempt.ErrorCode).HasMaxLength(64);
             entity.Property(attempt => attempt.Message).HasMaxLength(256);
