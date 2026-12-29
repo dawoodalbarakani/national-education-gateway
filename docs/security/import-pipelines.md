@@ -30,7 +30,7 @@ A batch idempotency key is unique within the institution, source system, and dat
 Record keys are unique within a batch. A repeated key in one batch is rejected. Across batches, the staging sink deduplicates on institution + data domain + record key:
 - Same payload hash: mark the row `Duplicate` without writing a second copy.
 - Different payload with `CreateOnly`: mark `Conflict` and preserve the existing staged record.
-- Different payload with `Upsert`: update the staged record and mark `Updated`.
+- Different payload with `Upsert`: update the staged record and mark `Updated`; the stored classification is monotonic and never downgraded by a lower-classification batch.
 
 ## Batch and record states
 
