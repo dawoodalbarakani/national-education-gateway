@@ -2,9 +2,12 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Neg.Api.Identity;
+using Neg.Api.Persistence;
+using Neg.Api.Registry;
 
 namespace Neg.Api.Tests;
 
@@ -75,6 +78,66 @@ public sealed class NationalRegistryAuditExplorerAuthorizationTests : IClassFixt
         Assert.Equal(HttpStatusCode.BadRequest, invalidCursor.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, invalidRecordType.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, invalidDateRange.StatusCode);
+    }
+
+    [Fact]
+    public async Task Audit_explorer_cursor_pages_are_stable_without_duplicates_or_gaps()
+    {
+        var action = "P" + Guid.NewGuid().ToString("N")[..31];
+        var occurredAt = DateTimeOffset.UtcNow.AddMinutes(-5);
+        var seededIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToArray();
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<NegDbContext>();
+            database.RegistryAuditEvents.AddRange(seededIds.Select(id => new RegistryAuditEvent
+            {
+                Id = id,
+                RecordType = "EducationalInstitution",
+                RecordId = Guid.NewGuid().ToString("D"),
+                Action = action,
+                ActorUserId = Guid.NewGuid(),
+                ReasonCode = "pagination-test",
+                OccurredAt = occurredAt
+            }));
+            await database.SaveChangesAsync();
+        }
+
+        using var client = CreateClient();
+        var username = await CreatePrivilegedUserAsync();
+        const string password = "Correct-Horse-Battery-42!";
+        await EnrollAuthenticatorAsync(client, username, password);
+
+        var firstResponse = await client.GetAsync(
+            $"/api/v1/admin/audit/registry?action={Uri.EscapeDataString(action)}&limit=2");
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        using var firstJson = JsonDocument.Parse(await firstResponse.Content.ReadAsStringAsync());
+        var firstRoot = firstJson.RootElement;
+        Assert.Equal(2, firstRoot.GetProperty("count").GetInt32());
+        Assert.True(firstRoot.GetProperty("hasMore").GetBoolean());
+        var cursor = firstRoot.GetProperty("nextCursor").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(cursor));
+        var firstPageIds = firstRoot.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("id").GetGuid())
+            .ToArray();
+
+        var secondResponse = await client.GetAsync(
+            $"/api/v1/admin/audit/registry?action={Uri.EscapeDataString(action)}&limit=2&cursor={Uri.EscapeDataString(cursor!)}");
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        using var secondJson = JsonDocument.Parse(await secondResponse.Content.ReadAsStringAsync());
+        var secondRoot = secondJson.RootElement;
+        Assert.Equal(1, secondRoot.GetProperty("count").GetInt32());
+        Assert.False(secondRoot.GetProperty("hasMore").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, secondRoot.GetProperty("nextCursor").ValueKind);
+        var secondPageIds = secondRoot.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("id").GetGuid())
+            .ToArray();
+
+        var allPageIds = firstPageIds.Concat(secondPageIds).ToArray();
+        Assert.Equal(3, allPageIds.Length);
+        Assert.Equal(3, allPageIds.Distinct().Count());
+        Assert.Equal(seededIds.OrderBy(id => id), allPageIds.OrderBy(id => id));
+        Assert.Empty(firstPageIds.Intersect(secondPageIds));
     }
 
     private HttpClient CreateClient() =>
