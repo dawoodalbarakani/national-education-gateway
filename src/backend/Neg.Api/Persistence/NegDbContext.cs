@@ -168,6 +168,10 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
             entity.Property(ministry => ministry.CreatedAt).IsRequired();
             entity.Property(ministry => ministry.UpdatedAt).IsRequired();
             entity.Property(ministry => ministry.Version).IsConcurrencyToken();
+            entity.Property(ministry => ministry.MergedIntoId);
+            entity.HasOne<MinistryAuthority>().WithMany()
+                .HasForeignKey(ministry => ministry.MergedIntoId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(ministry => ministry.MergedIntoId);
             entity.HasIndex(ministry => ministry.Code).IsUnique();
             entity.HasIndex(ministry => new { ministry.Status, ministry.Code });
             entity.ToTable("MinistryAuthorities", table =>
@@ -180,6 +184,7 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
             entity.HasKey(entry => entry.Id);
             entity.Property(entry => entry.RecordType).HasMaxLength(48).IsRequired();
             entity.Property(entry => entry.RecordId).HasMaxLength(64).IsRequired();
+            entity.Property(entry => entry.RelatedRecordId).HasMaxLength(64);
             entity.Property(entry => entry.Action).HasMaxLength(32).IsRequired();
             entity.Property(entry => entry.ReasonCode).HasMaxLength(64).IsRequired();
             entity.Property(entry => entry.Reason).HasMaxLength(256);
@@ -262,6 +267,9 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
             entity.Property(institution => institution.CreatedAt).IsRequired();
             entity.Property(institution => institution.UpdatedAt).IsRequired();
             entity.Property(institution => institution.Version).IsConcurrencyToken();
+            entity.Property(institution => institution.MergedIntoId);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(institution => institution.MergedIntoId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<EducationalInstitutionType>()
                 .WithMany()
                 .HasForeignKey(institution => institution.InstitutionTypeId)
@@ -275,6 +283,7 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
                 .HasForeignKey(institution => institution.AdministrativeUnitId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(institution => institution.Code).IsUnique();
+            entity.HasIndex(institution => institution.MergedIntoId);
             entity.HasIndex(institution => new { institution.MinistryAuthorityId, institution.Status });
             entity.HasIndex(institution => new { institution.AdministrativeUnitId, institution.Status });
             entity.ToTable("EducationalInstitutions", table =>
