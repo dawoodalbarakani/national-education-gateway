@@ -180,7 +180,7 @@ public sealed partial class FederationExchangeService(
         if (!policyActive)
             return Failure<FederationExchangeDto>(403, "sharing_policy_revoked_or_expired");
 
-        var payload = JsonDocument.Parse(exchange.PayloadJson);
+        using var payload = JsonDocument.Parse(exchange.PayloadJson);
         return Success(new FederationExchangeDto(
             exchange.Id, exchange.SourceInstitutionId, exchange.DestinationInstitutionId,
             exchange.DataDomain, exchange.Purpose, exchange.Classification, exchange.RetentionDays,
