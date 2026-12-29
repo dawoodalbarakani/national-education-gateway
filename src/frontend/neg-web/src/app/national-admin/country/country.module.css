@@ -30,3 +30,5 @@
 .notice{background:#edf8f2;color:#246b48}
 .footer{max-width:76rem;width:100%;margin:0 auto;color:#63738d;font-size:.78rem;padding:.5rem}
 @media(max-width:650px){.header,.panelHeading{align-items:stretch;flex-direction:column}.details,.form{grid-template-columns:1fr}.wide,.hint{grid-column:auto}}
+
+.auditList{display:grid;gap:.65rem;margin-top:.75rem}.auditItem{border:1px solid #dbe3ef;border-radius:.65rem;padding:.85rem;background:#fbfcfe}.auditItem>div{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}.auditItem span,.auditItem small{color:#63738d;font-size:.78rem}.auditItem p{margin:.45rem 0 0;color:#405574;font-size:.82rem;overflow-wrap:anywhere}
