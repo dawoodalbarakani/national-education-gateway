@@ -109,13 +109,14 @@ export default function MinistryAuthorityWorkspace() {
   }, [load]);
 
   useEffect(() => {
-    if (!selectedId) {
-      setAuditItems([]);
-      setAuditError("");
-      return;
-    }
     let active = true;
     const timer = window.setTimeout(() => {
+      if (!selectedId) {
+        setAuditItems([]);
+        setAuditError("");
+        setAuditLoading(false);
+        return;
+      }
       setAuditLoading(true);
       setAuditError("");
       void request<{ items: MinistryAuditEvent[] }>(`/api/v1/admin/ministries/${selectedId}/audit`)
