@@ -140,8 +140,11 @@ export default function NationalAdminWorkspace() {
   }, []);
 
   useEffect(() => {
-    void loadSummary();
-    void search(1, "", "");
+    const timer = window.setTimeout(() => {
+      void loadSummary();
+      void search(1, "", "");
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadSummary, search]);
 
   return (
