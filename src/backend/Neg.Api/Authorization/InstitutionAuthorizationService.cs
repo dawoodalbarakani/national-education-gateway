@@ -46,6 +46,7 @@ public sealed partial class InstitutionAuthorizationService(
             .Where(candidate => candidate.UserId == userId
                 && candidate.InstitutionId == resource.InstitutionId
                 && candidate.Status == InstitutionMembershipStatus.Active
+                && candidate.ValidFrom <= now
                 && (candidate.ExpiresAt == null || candidate.ExpiresAt > now))
             .ToListAsync(cancellationToken);
 

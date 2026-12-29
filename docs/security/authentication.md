@@ -68,4 +68,4 @@ The login callback returns 204 when the external identity is linked, 409 when it
 
 ## Boundaries
 
-MFA enrollment and recovery, institutional membership administration, privileged account provisioning, and provider-initiated single logout remain separate delivery issues. The identity user record is not itself an institutional authorization grant.
+MFA enrollment and recovery, privileged account provisioning, and provider-initiated single logout remain separate delivery issues. Institutional membership administration is described in [the membership lifecycle guide](institutional-memberships.md). The identity user record is not itself an institutional authorization grant.

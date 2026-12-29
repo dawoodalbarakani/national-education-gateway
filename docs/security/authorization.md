@@ -57,4 +57,4 @@ Stable reason codes currently include `unauthenticated`, `invalid_authorization_
 - Keep institution role and permission administration behind privileged, separately authorized workflows.
 - Do not expose a client API that accepts arbitrary permission grants or trusted resource attributes.
 - Review authorization audit retention and access policy under the country deployment's data-governance rules.
-- Membership lifecycle management, canonical institution registry foreign keys, and administrative role-management endpoints are delivered in their dedicated issues.
+- Membership lifecycle and scoped administration are documented in [institutional memberships](institutional-memberships.md). Canonical institution registry foreign keys and administrative role-management endpoints remain in their dedicated issues.
