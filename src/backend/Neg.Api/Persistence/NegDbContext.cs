@@ -9,7 +9,8 @@ namespace Neg.Api.Persistence;
 
 public sealed class NegDbContext(
     DbContextOptions<NegDbContext> options,
-    IInstitutionTenantContext? tenantContext = null)
+    IInstitutionTenantContext? tenantContext = null,
+    IHttpContextAccessor? httpContextAccessor = null)
     : IdentityDbContext<NegUser, IdentityRole<Guid>, Guid>(options)
 {
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -28,25 +29,38 @@ public sealed class NegDbContext(
 
     private void EnforceTenantWriteBoundary()
     {
-        if (tenantContext?.IsResolved != true) return;
-        var tenantId = tenantContext.InstitutionId;
-        foreach (var entry in ChangeTracker.Entries().Where(entry =>
-            entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        var tenantWrites = ChangeTracker.Entries()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Select(entry => (Entry: entry, TenantId: GetEntityTenantId(entry.Entity)))
+            .Where(item => item.TenantId.HasValue)
+            .ToArray();
+
+        if (tenantWrites.Length == 0) return;
+        if (tenantContext?.IsResolved != true)
         {
-            var entityTenantId = entry.Entity switch
-            {
-                InstitutionMembership value => value.InstitutionId,
-                InstitutionMembershipLifecycleEvent value => value.InstitutionId,
-                InstitutionRole value => value.InstitutionId,
-                MembershipRole value => value.InstitutionId,
-                RolePermission value => value.InstitutionId,
-                AuthorizationDecisionAudit value => value.InstitutionId,
-                _ => (Guid?)null
-            };
-            if (entityTenantId.HasValue && entityTenantId != tenantId)
+            if (httpContextAccessor?.HttpContext is not null)
+                throw new UnauthorizedAccessException("Tenant-scoped persistence writes require a resolved institution tenant context.");
+            return;
+        }
+
+        var tenantId = tenantContext.InstitutionId;
+        foreach (var item in tenantWrites)
+        {
+            if (item.TenantId != tenantId)
                 throw new UnauthorizedAccessException("A persistence write cannot cross the resolved institution tenant boundary.");
         }
     }
+
+    private static Guid? GetEntityTenantId(object entity) => entity switch
+    {
+        InstitutionMembership value => value.InstitutionId,
+        InstitutionMembershipLifecycleEvent value => value.InstitutionId,
+        InstitutionRole value => value.InstitutionId,
+        MembershipRole value => value.InstitutionId,
+        RolePermission value => value.InstitutionId,
+        AuthorizationDecisionAudit value => value.InstitutionId,
+        _ => null
+    };
 
     public DbSet<InstitutionMembership> InstitutionMemberships => Set<InstitutionMembership>();
     public DbSet<InstitutionMembershipLifecycleEvent> InstitutionMembershipLifecycleEvents => Set<InstitutionMembershipLifecycleEvent>();
