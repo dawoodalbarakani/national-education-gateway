@@ -35,7 +35,7 @@ public sealed class FederationAuthenticationMiddleware(RequestDelegate next)
         }
         context.Response.Headers["X-NEG-Contract-Version"] = ContractVersion;
 
-        if (context.Request.Path.Equals("/api/v1/federation/token", StringComparison.OrdinalIgnoreCase))
+        if (context.Request.Path == "/api/v1/federation/token")
         {
             await next(context);
             return;
