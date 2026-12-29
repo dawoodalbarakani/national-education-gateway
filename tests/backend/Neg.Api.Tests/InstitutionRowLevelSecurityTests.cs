@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Neg.Api.Authorization;
 using Neg.Api.Identity;
 using Neg.Api.Persistence;
+using Neg.Api.Registry;
 using Npgsql;
 
 namespace Neg.Api.Tests;
@@ -17,7 +18,10 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
         "InstitutionRoles",
         "MembershipRoles",
         "RolePermissions",
-        "AuthorizationDecisionAudits"
+        "AuthorizationDecisionAudits",
+        "InstitutionDataSharingPolicies",
+        "DataSharingRequests",
+        "DataSharingAuditEvents"
     ];
 
     private readonly NegApiFactory _factory;
@@ -79,6 +83,14 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
             await transaction.CommitAsync();
         }
 
+        await using (var secondTenantTransaction = await connection.BeginTransactionAsync())
+        {
+            await SetTenantAsync(connection, secondTenantTransaction, tenantB);
+            foreach (var table in TenantTables)
+                Assert.Equal(1L, await CountRowsAsync(connection, secondTenantTransaction, table));
+            await secondTenantTransaction.CommitAsync();
+        }
+
         await using (var noTenantContext = new NpgsqlCommand(
             "SELECT COUNT(*) FROM \"InstitutionMemberships\"", connection))
         {
@@ -116,6 +128,36 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
 
         foreach (var tenantId in new[] { tenantA, tenantB })
         {
+            var ministry = new MinistryAuthority
+            {
+                Id = Guid.NewGuid(), Code = $"MOE-{Guid.NewGuid():N}"[..16],
+                Name = "Ministry of Education", Status = RegistryStatus.Active,
+                ValidFrom = DateOnly.FromDateTime(now.UtcDateTime), CreatedAt = now,
+                UpdatedAt = now, Version = Guid.NewGuid()
+            };
+            var institutionType = new EducationalInstitutionType
+            {
+                Id = Guid.NewGuid(), Key = $"SCHOOL_{Guid.NewGuid():N}"[..16],
+                Name = "School", CreatedAt = now
+            };
+            database.MinistryAuthorities.Add(ministry);
+            database.EducationalInstitutionTypes.Add(institutionType);
+            database.EducationalInstitutions.Add(new EducationalInstitution
+            {
+                Id = tenantId,
+                Code = $"SCH-{Guid.NewGuid():N}"[..16],
+                OfficialName = "RLS Test Institution",
+                DisplayName = "RLS Institution",
+                InstitutionTypeId = institutionType.Id,
+                MinistryAuthorityId = ministry.Id,
+                OwnershipType = InstitutionOwnershipType.Public,
+                OwnerName = "Ministry of Education",
+                Status = RegistryStatus.Active,
+                ValidFrom = DateOnly.FromDateTime(now.UtcDateTime),
+                CreatedAt = now,
+                UpdatedAt = now,
+                Version = Guid.NewGuid()
+            });
             var membershipId = Guid.NewGuid();
             var roleId = Guid.NewGuid();
             database.InstitutionMemberships.Add(new InstitutionMembership
@@ -172,6 +214,60 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                 EvaluatedAt = now
             });
         }
+
+        var sharingPolicyId = Guid.NewGuid();
+        var sharingRequestId = Guid.NewGuid();
+        database.InstitutionDataSharingPolicies.Add(new InstitutionDataSharingPolicy
+        {
+            Id = sharingPolicyId,
+            OwnerInstitutionId = tenantA,
+            RecipientInstitutionId = tenantB,
+            Scope = DataSharingScope.InstitutionToInstitution,
+            DataDomain = "student.enrollment",
+            Purpose = "student-transfer",
+            MaximumClassification = DataClassification.Confidential,
+            RetentionDays = 30,
+            Status = DataSharingPolicyStatus.Active,
+            ValidFrom = DateOnly.FromDateTime(now.UtcDateTime),
+            ApprovedByUserId = userId,
+            ApprovedAt = now,
+            CreatedAt = now,
+            Version = Guid.NewGuid()
+        });
+        database.DataSharingRequests.Add(new DataSharingRequest
+        {
+            Id = sharingRequestId,
+            RequesterInstitutionId = tenantB,
+            OwnerInstitutionId = tenantA,
+            RecipientInstitutionId = tenantB,
+            Scope = DataSharingScope.InstitutionToInstitution,
+            DataDomain = "student.enrollment",
+            Purpose = "student-transfer",
+            RequestedClassification = DataClassification.Confidential,
+            RequestedRetentionDays = 30,
+            Status = DataSharingRequestStatus.Approved,
+            Reason = "RLS test sharing approval",
+            RequestedByUserId = userId,
+            CreatedAt = now,
+            UpdatedAt = now,
+            ReviewedByUserId = userId,
+            ReviewedAt = now,
+            PolicyId = sharingPolicyId,
+            Version = Guid.NewGuid()
+        });
+        database.DataSharingAuditEvents.Add(new DataSharingAuditEvent
+        {
+            Id = Guid.NewGuid(),
+            RequestId = sharingRequestId,
+            PolicyId = sharingPolicyId,
+            OwnerInstitutionId = tenantA,
+            RecipientInstitutionId = tenantB,
+            Scope = DataSharingScope.InstitutionToInstitution,
+            ActorUserId = userId,
+            Action = "approved",
+            ReasonCode = "rls_test",
+            OccurredAt = now
+        });
 
         await database.SaveChangesAsync();
     }
