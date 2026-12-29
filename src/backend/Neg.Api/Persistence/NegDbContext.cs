@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Neg.Api.Identity;
 using Neg.Api.Authorization;
 using Neg.Api.Registry;
+using Neg.Api.Federation;
 
 namespace Neg.Api.Persistence;
 
@@ -51,7 +52,8 @@ public sealed class NegDbContext(
     private static bool IsTenantScopedEntity(object entity) => entity is
         InstitutionMembership or InstitutionMembershipLifecycleEvent or InstitutionRole
         or MembershipRole or RolePermission or AuthorizationDecisionAudit
-        or InstitutionDataSharingPolicy or DataSharingRequest or DataSharingAuditEvent;
+        or InstitutionDataSharingPolicy or DataSharingRequest or DataSharingAuditEvent
+        or FederationExchangeRecord or FederationExchangeAuditEvent;
 
     private static bool IsWithinTenant(object entity, Guid tenantId) => entity switch
     {
@@ -64,6 +66,8 @@ public sealed class NegDbContext(
         InstitutionDataSharingPolicy value => value.OwnerInstitutionId == tenantId,
         DataSharingRequest value => value.OwnerInstitutionId == tenantId || value.RequesterInstitutionId == tenantId,
         DataSharingAuditEvent value => value.OwnerInstitutionId == tenantId || value.RecipientInstitutionId == tenantId,
+        FederationExchangeRecord value => value.DestinationInstitutionId == tenantId,
+        FederationExchangeAuditEvent value => value.DestinationInstitutionId == tenantId,
         _ => false
     };
 
@@ -83,6 +87,10 @@ public sealed class NegDbContext(
     public DbSet<InstitutionDataSharingPolicy> InstitutionDataSharingPolicies => Set<InstitutionDataSharingPolicy>();
     public DbSet<DataSharingRequest> DataSharingRequests => Set<DataSharingRequest>();
     public DbSet<DataSharingAuditEvent> DataSharingAuditEvents => Set<DataSharingAuditEvent>();
+    public DbSet<FederationPartner> FederationPartners => Set<FederationPartner>();
+    public DbSet<FederationAccessToken> FederationAccessTokens => Set<FederationAccessToken>();
+    public DbSet<FederationExchangeRecord> FederationExchangeRecords => Set<FederationExchangeRecord>();
+    public DbSet<FederationExchangeAuditEvent> FederationExchangeAuditEvents => Set<FederationExchangeAuditEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -437,6 +445,94 @@ public sealed class NegDbContext(
             entity.HasIndex(entry => new { entry.OwnerInstitutionId, entry.OccurredAt });
             entity.HasIndex(entry => new { entry.RecipientInstitutionId, entry.OccurredAt });
             entity.ToTable("DataSharingAuditEvents");
+        });
+
+        builder.Entity<FederationPartner>(entity =>
+        {
+            entity.HasKey(partner => partner.Id);
+            entity.Property(partner => partner.PartnerCode).HasMaxLength(32).IsRequired();
+            entity.Property(partner => partner.DisplayName).HasMaxLength(160).IsRequired();
+            entity.Property(partner => partner.ClientId).HasMaxLength(64).IsRequired();
+            entity.Property(partner => partner.ClientSecretHash).HasMaxLength(512).IsRequired();
+            entity.Property(partner => partner.AllowedScopes).HasMaxLength(256).IsRequired();
+            entity.Property(partner => partner.Status).IsRequired();
+            entity.Property(partner => partner.CreatedAt).IsRequired();
+            entity.Property(partner => partner.UpdatedAt).IsRequired();
+            entity.Property(partner => partner.Version).IsConcurrencyToken();
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(partner => partner.InstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(partner => partner.PartnerCode).IsUnique();
+            entity.HasIndex(partner => partner.ClientId).IsUnique();
+            entity.HasIndex(partner => partner.InstitutionId);
+            entity.ToTable("FederationPartners");
+        });
+
+        builder.Entity<FederationAccessToken>(entity =>
+        {
+            entity.HasKey(token => token.Id);
+            entity.Property(token => token.TokenHash).HasMaxLength(64).IsRequired();
+            entity.Property(token => token.Scopes).HasMaxLength(256).IsRequired();
+            entity.Property(token => token.CreatedAt).IsRequired();
+            entity.Property(token => token.ExpiresAt).IsRequired();
+            entity.HasOne<FederationPartner>().WithMany()
+                .HasForeignKey(token => token.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(token => token.TokenHash).IsUnique();
+            entity.HasIndex(token => new { token.PartnerId, token.ExpiresAt });
+            entity.ToTable("FederationAccessTokens");
+        });
+
+        builder.Entity<FederationExchangeRecord>(entity =>
+        {
+            entity.HasKey(exchange => exchange.Id);
+            entity.Property(exchange => exchange.ContractVersion).HasMaxLength(16).IsRequired();
+            entity.Property(exchange => exchange.PayloadSchemaVersion).HasMaxLength(16).IsRequired();
+            entity.Property(exchange => exchange.DataDomain).HasMaxLength(64).IsRequired();
+            entity.Property(exchange => exchange.Purpose).HasMaxLength(64).IsRequired();
+            entity.Property(exchange => exchange.IdempotencyKey).HasMaxLength(128).IsRequired();
+            entity.Property(exchange => exchange.PayloadHash).HasMaxLength(64).IsRequired();
+            entity.Property(exchange => exchange.PayloadJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(exchange => exchange.Status).IsRequired();
+            entity.Property(exchange => exchange.ReceivedAt).IsRequired();
+            entity.Property(exchange => exchange.CorrelationId).HasMaxLength(64).IsRequired();
+            entity.HasOne<FederationPartner>().WithMany()
+                .HasForeignKey(exchange => exchange.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<InstitutionDataSharingPolicy>().WithMany()
+                .HasForeignKey(exchange => exchange.PolicyId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(exchange => exchange.SourceInstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(exchange => exchange.DestinationInstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(exchange => new { exchange.PartnerId, exchange.IdempotencyKey }).IsUnique();
+            entity.HasIndex(exchange => new { exchange.SourceInstitutionId, exchange.ReceivedAt });
+            entity.HasIndex(exchange => new { exchange.DestinationInstitutionId, exchange.ReceivedAt });
+            entity.ToTable("FederationExchangeRecords", table =>
+            {
+                table.HasCheckConstraint("CK_FederationExchangeRecords_Retention",
+                    "\"RetentionDays\" >= 1 AND \"RetentionDays\" <= 3650");
+                table.HasCheckConstraint("CK_FederationExchangeRecords_Classification",
+                    "\"Classification\" BETWEEN 1 AND 4");
+            });
+        });
+
+        builder.Entity<FederationExchangeAuditEvent>(entity =>
+        {
+            entity.HasKey(entry => entry.Id);
+            entity.Property(entry => entry.Action).HasMaxLength(32).IsRequired();
+            entity.Property(entry => entry.ReasonCode).HasMaxLength(64).IsRequired();
+            entity.Property(entry => entry.CorrelationId).HasMaxLength(64);
+            entity.Property(entry => entry.OccurredAt).IsRequired();
+            entity.HasOne<FederationExchangeRecord>().WithMany()
+                .HasForeignKey(entry => entry.ExchangeId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<FederationPartner>().WithMany()
+                .HasForeignKey(entry => entry.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(entry => entry.SourceInstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EducationalInstitution>().WithMany()
+                .HasForeignKey(entry => entry.DestinationInstitutionId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(entry => new { entry.SourceInstitutionId, entry.OccurredAt });
+            entity.HasIndex(entry => new { entry.DestinationInstitutionId, entry.OccurredAt });
+            entity.HasIndex(entry => entry.ExchangeId);
+            entity.ToTable("FederationExchangeAuditEvents");
         });
     }
 }
