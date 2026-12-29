@@ -58,7 +58,11 @@ builder.Services
     })
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<NegDbContext>()
-    .AddSignInManager();
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
+
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.FromMinutes(5));
 
 var oidcProviders = new OidcProviderRegistry(builder.Configuration);
 builder.Services.AddSingleton(oidcProviders);
@@ -134,6 +138,26 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.Path = "/";
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
+    options.Events.OnSigningIn = async context =>
+    {
+        var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<NegUser>>();
+        var user = await userManager.GetUserAsync(context.Principal);
+        if (user is null) return;
+
+        var privilegedRoles = context.HttpContext.RequestServices
+            .GetRequiredService<IConfiguration>()
+            .GetSection("Identity:PrivilegedRoles")
+            .Get<string[]>()
+            ?? ["PlatformAdministrator", "CountryAdministrator", "InstitutionAdministrator"];
+        var roles = await userManager.GetRolesAsync(user);
+        if (roles.Intersect(privilegedRoles, StringComparer.OrdinalIgnoreCase).Any())
+        {
+            var minutes = context.HttpContext.RequestServices.GetRequiredService<IConfiguration>()
+                .GetValue("Identity:AdministrativeSessionMinutes", 30);
+            context.Properties.ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(Math.Clamp(minutes, 5, 120));
+            context.Properties.IsPersistent = false;
+        }
+    };
     options.Events.OnRedirectToLogin = context =>
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -171,6 +195,30 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    var privilegedRoles = context.RequestServices.GetRequiredService<IConfiguration>()
+        .GetSection("Identity:PrivilegedRoles").Get<string[]>()
+        ?? ["PlatformAdministrator", "CountryAdministrator", "InstitutionAdministrator"];
+    var isPrivileged = privilegedRoles.Any(context.User.IsInRole);
+    var path = context.Request.Path;
+    var enrollmentRoute = path.StartsWithSegments("/api/v1/auth/2fa")
+        || path.Equals("/api/v1/auth/logout")
+        || path.Equals("/api/v1/auth/me");
+    if (context.User.Identity?.IsAuthenticated == true && isPrivileged && !enrollmentRoute)
+    {
+        var users = context.RequestServices.GetRequiredService<UserManager<NegUser>>();
+        var user = await users.GetUserAsync(context.User);
+        if (user is null || !await users.GetTwoFactorEnabledAsync(user))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new { error = "mfa_enrollment_required" });
+            return;
+        }
+    }
+
+    await next();
+});
 app.UseAuthorization();
 
 app.MapGet("/", (IOptions<PlatformOptions> options) => Results.Ok(new
@@ -192,6 +240,7 @@ app.MapGet("/api/v1/system/info", (IOptions<PlatformOptions> options) => Results
 .WithSummary("Returns public platform and API metadata.");
 
 app.MapAuthenticationEndpoints();
+app.MapMultiFactorAuthenticationEndpoints();
 app.MapOidcAuthenticationEndpoints();
 app.MapInstitutionMembershipEndpoints();
 
