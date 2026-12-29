@@ -42,6 +42,11 @@ public sealed class DataSharingGovernanceTests : IClassFixture<NegApiFactory>
         Assert.Equal(201, request.StatusCode);
         Assert.Equal(DataSharingRequestStatus.PendingApproval, request.Data!.Status);
 
+        var recipientCannotApprove = await service.ReviewRequestAsync(actor, recipientId, request.Data.Id, true,
+            new ReviewDataSharingRequest("Recipient cannot approve the owner's policy"),
+            "neg017-recipient-approval-attempt");
+        Assert.Equal(403, recipientCannotApprove.StatusCode);
+
         var beforeApproval = await service.EvaluateAsync(actor, recipientId,
             new EvaluateDataSharingRequest(
                 DataSharingScope.InstitutionToInstitution, ownerId, "student.enrollment",
@@ -107,7 +112,7 @@ public sealed class DataSharingGovernanceTests : IClassFixture<NegApiFactory>
         await EnsureDatabaseAsync();
         var userId = Guid.NewGuid();
         var institutionId = Guid.NewGuid();
-        await SeedGovernanceActorsAsync(userId, institutionId, Guid.NewGuid());
+        await SeedGovernanceActorsAsync(userId, institutionId, institutionId);
         var actor = CreatePrincipal(userId);
 
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -222,15 +227,23 @@ public sealed class DataSharingGovernanceTests : IClassFixture<NegApiFactory>
                 RoleId = roleId,
                 InstitutionId = institutionId
             });
-            foreach (var permission in new[]
-            {
-                "data-sharing:request:any",
-                "data-sharing:approve:any",
-                "data-sharing:deny:any",
-                "data-sharing:revoke:any",
-                "data-sharing:evaluate:any",
-                "data-sharing:read:any"
-            })
+            var permissions = institutionId == ownerId
+                ? new[]
+                {
+                    "data-sharing:request:any",
+                    "data-sharing:approve:any",
+                    "data-sharing:deny:any",
+                    "data-sharing:revoke:any",
+                    "data-sharing:evaluate:any",
+                    "data-sharing:read:any"
+                }
+                : new[]
+                {
+                    "data-sharing:request:any",
+                    "data-sharing:evaluate:any",
+                    "data-sharing:read:any"
+                };
+            foreach (var permission in permissions)
             {
                 database.RolePermissions.Add(new RolePermission
                 {
