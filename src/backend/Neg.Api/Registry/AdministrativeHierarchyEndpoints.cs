@@ -187,7 +187,8 @@ public static partial class AdministrativeHierarchyEndpoints
             {
                 Id = Guid.NewGuid(), RecordType = "AdministrativeUnit",
                 RecordId = unit.Id.ToString("D"), Action = "moved",
-                ActorUserId = actor.Value, PreviousStatus = unit.Status, NewStatus = unit.Status,
+                ActorUserId = actor.Value, PreviousParentId = previousParent, NewParentId = request.ParentId,
+                PreviousStatus = unit.Status, NewStatus = unit.Status,
                 ReasonCode = "administrative_unit_moved",
                 Reason = request.Reason.Trim(),
                 CorrelationId = Limit(http.TraceIdentifier, 64),
