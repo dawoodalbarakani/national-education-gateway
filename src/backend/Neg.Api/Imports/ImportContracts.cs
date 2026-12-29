@@ -68,5 +68,6 @@ public sealed record ImportContractCatalog(
     string[] SupportedDomains,
     int MaximumRowsPerBatch,
     int MaximumPayloadBytes,
+    int MaximumBatchBytes,
     int MaximumAttempts,
     string[] SupportedModes);
