@@ -316,6 +316,16 @@ public sealed partial class ImportService(
                     record.Status = ImportRecordStatus.Imported;
                     outcome = ImportAttemptOutcome.Imported;
                 }
+                else if (string.Equals(existing.PayloadHash, record.PayloadHash, StringComparison.Ordinal)
+                    && batch.Classification > existing.Classification)
+                {
+                    existing.Classification = batch.Classification;
+                    existing.LastBatchId = batch.Id;
+                    existing.UpdatedAt = startedAt;
+                    existing.Version = Guid.NewGuid();
+                    record.Status = ImportRecordStatus.Updated;
+                    outcome = ImportAttemptOutcome.Updated;
+                }
                 else if (string.Equals(existing.PayloadHash, record.PayloadHash, StringComparison.Ordinal))
                 {
                     record.Status = ImportRecordStatus.Duplicate;
