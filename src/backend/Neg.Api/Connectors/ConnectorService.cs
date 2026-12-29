@@ -462,6 +462,7 @@ public sealed partial class ConnectorService(
             || !Uri.TryCreate(reference.Trim(), UriKind.Absolute, out var uri)
             || !SecretReferenceSchemes.Contains(uri.Scheme)
             || string.IsNullOrWhiteSpace(uri.Host)
+            || uri.AbsolutePath.Length <= 1
             || !string.IsNullOrEmpty(uri.UserInfo)
             || !string.IsNullOrEmpty(uri.Query)
             || !string.IsNullOrEmpty(uri.Fragment))
