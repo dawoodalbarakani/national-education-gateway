@@ -37,6 +37,12 @@ public sealed class FederationHubTests : IClassFixture<NegApiFactory>
         Assert.NotNull(token);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
 
+        var catalogResponse = await client.GetAsync("/api/v1/federation/contracts");
+        Assert.Equal(HttpStatusCode.OK, catalogResponse.StatusCode);
+        var catalog = await catalogResponse.Content.ReadFromJsonAsync<FederationContractCatalog>();
+        Assert.Equal("1.0", catalog!.CurrentVersion);
+        Assert.Contains(catalog.PayloadContracts, item => item.DataDomain == "student.transfer");
+
         var request = CreateExchangeRequest(seed.SourceId, seed.SourceCode, seed.DestinationCode, "federation-idempotency-001");
         var submitted = await client.PostAsJsonAsync("/api/v1/federation/exchanges", request);
         Assert.Equal(HttpStatusCode.Accepted, submitted.StatusCode);
@@ -49,6 +55,12 @@ public sealed class FederationHubTests : IClassFixture<NegApiFactory>
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         var replayReceipt = await replay.Content.ReadFromJsonAsync<FederationExchangeReceipt>();
         Assert.Equal(receipt.ExchangeId, replayReceipt!.ExchangeId);
+
+        var conflictingReplay = CreateExchangeRequest(
+            seed.SourceId, seed.SourceCode, seed.DestinationCode, "federation-idempotency-001",
+            studentReference: "PSEUDO999999");
+        var idempotencyConflict = await client.PostAsJsonAsync("/api/v1/federation/exchanges", conflictingReplay);
+        Assert.Equal(HttpStatusCode.Conflict, idempotencyConflict.StatusCode);
 
         var get = await client.GetAsync($"/api/v1/federation/exchanges/{receipt.ExchangeId:D}");
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
@@ -247,21 +259,22 @@ public sealed class FederationHubTests : IClassFixture<NegApiFactory>
 
     private static FederationExchangeRequest CreateExchangeRequest(
         Guid sourceId, string sourceCode, string destinationCode, string idempotencyKey,
-        bool includeForbiddenField = false)
+        bool includeForbiddenField = false,
+        string studentReference = "PSEUDO123456")
     {
         var payload = includeForbiddenField
-            ? System.Text.Json.JsonDocument.Parse($$"""
+            ? System.Text.Json.JsonDocument.Parse($"""
                 {
-                  "studentReference": "PSEUDO123456",
+                  "studentReference": "{{studentReference}}",
                   "sendingInstitutionCode": "{{sourceCode}}",
                   "receivingInstitutionCode": "{{destinationCode}}",
                   "transferEffectiveDate": "2026-12-29",
                   "nationalId": "123456789"
                 }
                 """)
-            : System.Text.Json.JsonDocument.Parse($$"""
+            : System.Text.Json.JsonDocument.Parse($"""
                 {
-                  "studentReference": "PSEUDO123456",
+                  "studentReference": "{{studentReference}}",
                   "sendingInstitutionCode": "{{sourceCode}}",
                   "receivingInstitutionCode": "{{destinationCode}}",
                   "transferEffectiveDate": "2026-12-29"
