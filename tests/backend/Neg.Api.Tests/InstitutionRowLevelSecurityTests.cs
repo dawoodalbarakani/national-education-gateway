@@ -106,6 +106,17 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
             Assert.Equal(0L, (long)(await noTenantContext.ExecuteScalarAsync())!);
         }
 
+        await using (var auditMutationTransaction = await connection.BeginTransactionAsync())
+        {
+            await SetTenantAsync(connection, auditMutationTransaction, tenantA);
+            await using var mutateAudit = new NpgsqlCommand(
+                "UPDATE \"DataSharingAuditEvents\" SET \"Reason\" = 'tampered' WHERE \"OwnerInstitutionId\" = @tenant",
+                connection, auditMutationTransaction);
+            mutateAudit.Parameters.AddWithValue("tenant", tenantA);
+            Assert.Equal(0, await mutateAudit.ExecuteNonQueryAsync());
+            await auditMutationTransaction.CommitAsync();
+        }
+
         await using (var transaction = await connection.BeginTransactionAsync())
         {
             await SetTenantAsync(connection, transaction, tenantA);
