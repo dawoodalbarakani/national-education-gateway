@@ -697,7 +697,8 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.HasKey("Id");
             entity.HasIndex("InstitutionId", "DataDomain", "RecordKey").IsUnique();
             entity.HasIndex("LastBatchId");
-            entity.ToTable("ImportedRecords");
+            entity.ToTable("ImportedRecords", table =>
+                table.HasCheckConstraint("CK_ImportedRecords_Classification", "\"Classification\" BETWEEN 1 AND 4"));
         });
 
         modelBuilder.Entity<ImportAttempt>(entity =>
