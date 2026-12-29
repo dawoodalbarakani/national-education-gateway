@@ -35,3 +35,8 @@ The institutionId route segment is the tenant selector. No X-Institution-Id head
 ## Operations
 
 The tenant context is scoped to one HTTP request and is not stored in static state or shared between requests. Non-HTTP background processing must use an explicitly tenant-scoped execution context before writing institution-scoped data. Country deployments remain isolated by their independent database and secrets.
+
+
+## Database row-level security
+
+For PostgreSQL-backed tenant routes, the middleware also sets the transaction-local neg.tenant_id setting before membership resolution. The same request transaction carries that setting through authorization and persistence, and PostgreSQL RLS policies provide a second tenant boundary. See [PostgreSQL RLS operations](postgresql-row-level-security.md).
