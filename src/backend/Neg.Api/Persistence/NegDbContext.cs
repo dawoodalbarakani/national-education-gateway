@@ -19,6 +19,8 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
     public DbSet<CountryDeploymentProfile> CountryDeploymentProfiles => Set<CountryDeploymentProfile>();
     public DbSet<MinistryAuthority> MinistryAuthorities => Set<MinistryAuthority>();
     public DbSet<RegistryAuditEvent> RegistryAuditEvents => Set<RegistryAuditEvent>();
+    public DbSet<AdministrativeUnitType> AdministrativeUnitTypes => Set<AdministrativeUnitType>();
+    public DbSet<AdministrativeUnit> AdministrativeUnits => Set<AdministrativeUnit>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -184,6 +186,54 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
             entity.HasIndex(entry => new { entry.RecordType, entry.RecordId, entry.OccurredAt });
             entity.HasIndex(entry => new { entry.ActorUserId, entry.OccurredAt });
             entity.ToTable("RegistryAuditEvents");
+        });
+
+        builder.Entity<AdministrativeUnitType>(entity =>
+        {
+            entity.HasKey(type => type.Id);
+            entity.Property(type => type.Key).HasMaxLength(48).IsRequired();
+            entity.Property(type => type.Name).HasMaxLength(120).IsRequired();
+            entity.Property(type => type.LevelOrder).IsRequired();
+            entity.Property(type => type.CreatedAt).IsRequired();
+            entity.HasIndex(type => type.Key).IsUnique();
+            entity.HasIndex(type => type.LevelOrder).IsUnique();
+            entity.HasOne<AdministrativeUnitType>()
+                .WithMany()
+                .HasForeignKey(type => type.ParentTypeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable("AdministrativeUnitTypes", table =>
+                table.HasCheckConstraint("CK_AdministrativeUnitTypes_LevelOrder", "\"LevelOrder\" > 0"));
+        });
+
+        builder.Entity<AdministrativeUnit>(entity =>
+        {
+            entity.HasKey(unit => unit.Id);
+            entity.HasAlternateKey(unit => new { unit.Id, unit.TypeId });
+            entity.Property(unit => unit.Code).HasMaxLength(32).IsRequired();
+            entity.Property(unit => unit.Name).HasMaxLength(160).IsRequired();
+            entity.Property(unit => unit.Status).IsRequired();
+            entity.Property(unit => unit.ValidFrom).IsRequired();
+            entity.Property(unit => unit.CreatedAt).IsRequired();
+            entity.Property(unit => unit.UpdatedAt).IsRequired();
+            entity.Property(unit => unit.Version).IsConcurrencyToken();
+            entity.HasOne<AdministrativeUnitType>()
+                .WithMany()
+                .HasForeignKey(unit => unit.TypeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AdministrativeUnit>()
+                .WithMany()
+                .HasForeignKey(unit => new { unit.ParentId, unit.ParentTypeId })
+                .HasPrincipalKey(parent => new { parent.Id, parent.TypeId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(unit => new { unit.TypeId, unit.Code }).IsUnique();
+            entity.HasIndex(unit => new { unit.ParentId, unit.Status });
+            entity.ToTable("AdministrativeUnits", table =>
+            {
+                table.HasCheckConstraint("CK_AdministrativeUnits_ParentPair",
+                    "(\"ParentId\" IS NULL AND \"ParentTypeId\" IS NULL) OR (\"ParentId\" IS NOT NULL AND \"ParentTypeId\" IS NOT NULL)");
+                table.HasCheckConstraint("CK_AdministrativeUnits_Validity",
+                    "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\"");
+            });
         });
     }
 }
