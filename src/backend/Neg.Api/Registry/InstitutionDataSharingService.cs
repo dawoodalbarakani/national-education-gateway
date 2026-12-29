@@ -28,6 +28,8 @@ public sealed partial class InstitutionDataSharingService(
             return Failure<DataSharingRequestDto>(StatusCodes.Status404NotFound, "tenant_context_mismatch");
         if (!ValidRequest(request))
             return Failure<DataSharingRequestDto>(StatusCodes.Status400BadRequest, "invalid_data_sharing_request");
+        if (!await IsAuthorizedAsync(actor, institutionId, null, "request", (int)request.Classification, correlationId, cancellationToken))
+            return Failure<DataSharingRequestDto>(StatusCodes.Status403Forbidden, "data_sharing_request_forbidden");
 
         var ownerId = request.Scope == DataSharingScope.NationalAggregation
             ? institutionId
@@ -54,9 +56,6 @@ public sealed partial class InstitutionDataSharingService(
         {
             return Failure<DataSharingRequestDto>(StatusCodes.Status400BadRequest, "unsupported_data_sharing_scope");
         }
-
-        if (!await IsAuthorizedAsync(actor, institutionId, null, "request", (int)request.Classification, correlationId, cancellationToken))
-            return Failure<DataSharingRequestDto>(StatusCodes.Status403Forbidden, "data_sharing_request_forbidden");
 
         var now = DateTimeOffset.UtcNow;
         var entity = new DataSharingRequest
