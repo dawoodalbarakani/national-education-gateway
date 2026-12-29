@@ -5,7 +5,7 @@
 NEG authorization is deny-by-default. An allow decision requires all of the following:
 
 1. An authenticated principal with a valid GUID subject.
-2. An active, unexpired membership for the exact institution in the current country deployment.
+2. At least one active, unexpired membership for the exact institution in the current country deployment. Users may hold multiple memberships in the same institution, each with its own department and clearance scope.
 3. A trusted resource context created by server-side domain code after loading the resource.
 4. A matching role permission.
 5. All applicable attribute constraints to pass.
