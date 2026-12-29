@@ -690,7 +690,7 @@ public sealed partial class ImportService(
     }
 
     private static ImportBatchDto ToBatchDto(ImportBatch batch) => new(
-        batch.Id, batch.InstitutionId, batch.SourceSystem, batch.DataDomain, batch.SchemaVersion,
+        batch.Id, batch.InstitutionId, batch.CreatedByUserId, batch.SourceSystem, batch.DataDomain, batch.SchemaVersion,
         batch.Classification, batch.Mode, batch.Status, batch.TotalRows, batch.ValidRows,
         batch.RejectedRows, batch.ImportedRows, batch.DuplicateRows, batch.UpdatedRows,
         batch.ConflictRows, batch.FailedRows, batch.IdempotencyKey, batch.RequestHash,
