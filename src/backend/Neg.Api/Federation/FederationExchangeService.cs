@@ -60,8 +60,14 @@ public sealed partial class FederationExchangeService(
                 && record.IdempotencyKey == request.IdempotencyKey, cancellationToken);
         if (existing is not null)
         {
-            if (!string.Equals(existing.PayloadHash, payloadHash, StringComparison.Ordinal))
-                return Failure<FederationExchangeReceipt>(409, "idempotency_key_reused_with_different_payload");
+            if (!string.Equals(existing.PayloadHash, payloadHash, StringComparison.Ordinal)
+                || existing.SourceInstitutionId != request.SourceInstitutionId
+                || existing.DataDomain != request.DataDomain
+                || existing.Purpose != request.Purpose
+                || existing.Classification != request.Classification
+                || existing.RetentionDays != request.RetentionDays
+                || existing.PayloadSchemaVersion != request.PayloadSchemaVersion)
+                return Failure<FederationExchangeReceipt>(409, "idempotency_key_reused_with_different_request");
             return Success(ToReceipt(existing), 200);
         }
 
@@ -174,9 +180,16 @@ public sealed partial class FederationExchangeService(
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var policyActive = await database.InstitutionDataSharingPolicies.AsNoTracking().AnyAsync(policy =>
             policy.Id == exchange.PolicyId
+            && policy.OwnerInstitutionId == exchange.SourceInstitutionId
+            && policy.RecipientInstitutionId == exchange.DestinationInstitutionId
+            && policy.Scope == DataSharingScope.InstitutionToInstitution
+            && policy.DataDomain == exchange.DataDomain
+            && policy.Purpose == exchange.Purpose
             && policy.Status == DataSharingPolicyStatus.Active
             && policy.ValidFrom <= today
-            && (policy.ValidTo == null || policy.ValidTo >= today), cancellationToken);
+            && (policy.ValidTo == null || policy.ValidTo >= today)
+            && (int)policy.MaximumClassification >= exchange.Classification
+            && policy.RetentionDays >= exchange.RetentionDays, cancellationToken);
         if (!policyActive)
             return Failure<FederationExchangeDto>(403, "sharing_policy_revoked_or_expired");
 
