@@ -88,6 +88,7 @@ public sealed class ImportedRecord
     public Guid Id { get; set; }
     public Guid InstitutionId { get; set; }
     public string DataDomain { get; set; } = string.Empty;
+    public int Classification { get; set; }
     public string RecordKey { get; set; } = string.Empty;
     public string PayloadHash { get; set; } = string.Empty;
     public string PayloadJson { get; set; } = "{}";
