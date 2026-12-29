@@ -302,6 +302,16 @@ public sealed class InstitutionMembershipService(
         };
     }
 
+    private bool TenantMatches(ClaimsPrincipal principal, Guid institutionId)
+    {
+        if (httpContextAccessor.HttpContext is null) return true;
+        var actorId = GetActorId(principal);
+        return actorId is not null
+            && tenantContext.IsResolved
+            && tenantContext.InstitutionId == institutionId
+            && tenantContext.UserId == actorId;
+    }
+
     private static Guid? GetActorId(ClaimsPrincipal actor) =>
         Guid.TryParse(actor.FindFirstValue(ClaimTypes.NameIdentifier), out var actorId)
             && actor.Identity?.IsAuthenticated == true
