@@ -198,7 +198,6 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
             entity.Property(type => type.LevelOrder).IsRequired();
             entity.Property(type => type.CreatedAt).IsRequired();
             entity.HasIndex(type => type.Key).IsUnique();
-            entity.HasIndex(type => type.LevelOrder).IsUnique();
             entity.HasOne<AdministrativeUnitType>()
                 .WithMany()
                 .HasForeignKey(type => type.ParentTypeId)
