@@ -14,7 +14,7 @@ public static class OrganizationLifecycleEndpoints
 
         group.MapPost("/lifecycle/ministries/{organizationId:guid}", TransitionMinistryAsync)
             .WithName("TransitionMinistryLifecycle");
-        group.MapPost("/institutions/{organizationId:guid}/lifecycle", TransitionInstitutionAsync)
+        group.MapPost("/lifecycle/institutions/{organizationId:guid}", TransitionInstitutionAsync)
             .WithName("TransitionInstitutionLifecycle");
 
         return endpoints;
