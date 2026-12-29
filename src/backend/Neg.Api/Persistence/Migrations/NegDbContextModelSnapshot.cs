@@ -409,7 +409,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<Guid?>("PolicyId");
             entity.Property<Guid?>("RecipientInstitutionId");
             entity.Property<string>("Reason").IsRequired().HasMaxLength(256).HasColumnType("character varying(256)");
-            entity.Property<int>("RequestedClassification").HasColumnType("integer");
+            entity.Property<DataClassification>("RequestedClassification").HasColumnType("integer");
             entity.Property<DateTimeOffset?>("ReviewedAt").HasColumnType("timestamp with time zone");
             entity.Property<Guid?>("ReviewedByUserId");
             entity.Property<int>("RequestedRetentionDays");
