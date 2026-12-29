@@ -89,9 +89,9 @@ public sealed partial class ImportService(
             var safePayload = HasSafeProperties(row.Payload);
             var schemaError = ValidatePayload(dataDomain, request.Classification, recordKey, row.Payload);
             if (schemaError is not null) errors.Add(schemaError);
-            var rawPayloadJson = row.Payload.GetRawText();
-            var payloadJson = safePayload && errors.Count == 0 ? rawPayloadJson : "{}";
-            var payloadHash = Hash(rawPayloadJson);
+            var canonicalPayloadJson = CanonicalJson(row.Payload);
+            var payloadJson = safePayload && errors.Count == 0 ? canonicalPayloadJson : "{}";
+            var payloadHash = Hash(canonicalPayloadJson);
             var record = new ImportRecord
             {
                 Id = Guid.NewGuid(),
@@ -602,11 +602,44 @@ public sealed partial class ImportService(
 
     private static bool ValidStatus(string status) => status is "active" or "inactive" or "archived";
 
+    private static string CanonicalJson(JsonElement element)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+            WriteCanonicalJson(writer, element);
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    private static void WriteCanonicalJson(Utf8JsonWriter writer, JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                foreach (var property in element.EnumerateObject().OrderBy(item => item.Name, StringComparer.Ordinal))
+                {
+                    writer.WritePropertyName(property.Name);
+                    WriteCanonicalJson(writer, property.Value);
+                }
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (var item in element.EnumerateArray())
+                    WriteCanonicalJson(writer, item);
+                writer.WriteEndArray();
+                break;
+            default:
+                element.WriteTo(writer);
+                break;
+        }
+    }
+
     private static string ComputeRequestHash(CreateImportBatchRequest request)
     {
         var rows = request.Records
             .OrderBy(row => row.RecordKey, StringComparer.Ordinal)
-            .Select(row => $"{row.RecordKey.Trim()}:{Hash(row.Payload.GetRawText())}");
+            .Select(row => $"{row.RecordKey.Trim()}:{Hash(CanonicalJson(row.Payload))}");
         var canonical = string.Join("\n",
             request.SourceSystem.Trim().ToLowerInvariant(),
             request.DataDomain.Trim().ToLowerInvariant(),
