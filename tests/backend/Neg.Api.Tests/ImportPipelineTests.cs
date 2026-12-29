@@ -113,6 +113,7 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
             && record.DataDomain == "institution.reference"
             && record.RecordKey == "INST-001");
         Assert.Contains("Updated School Name", imported.PayloadJson);
+        Assert.Equal(1, imported.Classification);
         Assert.Equal(upsertBatch.Data.Batch.Id, imported.LastBatchId);
 
         var catalog = service.GetContractCatalog();
