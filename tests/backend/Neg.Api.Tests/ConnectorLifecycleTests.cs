@@ -264,10 +264,13 @@ public sealed class ConnectorLifecycleTests : IClassFixture<NegApiFactory>
             UpdatedAt = now,
             Version = Guid.NewGuid()
         });
+        var userName = $"connector-admin-{Guid.NewGuid():N}";
         database.Users.Add(new NegUser
         {
             Id = userId,
-            UserName = $"connector-admin-{Guid.NewGuid():N}",
+            UserName = userName,
+            NormalizedUserName = userName.ToUpperInvariant(),
+            Email = null,
             CreatedAt = now
         });
 
