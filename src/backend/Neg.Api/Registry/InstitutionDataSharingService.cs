@@ -372,7 +372,7 @@ public sealed partial class InstitutionDataSharingService(
             DataSharingScope.InstitutionToInstitution => request.OwnerInstitutionId.HasValue
                 && request.OwnerInstitutionId != Guid.Empty && request.AggregationGroupSize is null,
             DataSharingScope.NationalAggregation => request.AggregationGroupSize is >= 10
-                && IsValidAggregation(request.DataDomain, request.Purpose, request.Classification, request.AggregationGroupSize),
+                && IsValidAggregation(request.DataDomain, request.Purpose, request.Classification),
             _ => false
         };
     }
@@ -390,20 +390,19 @@ public sealed partial class InstitutionDataSharingService(
             DataSharingScope.InstitutionToInstitution => request.OwnerInstitutionId.HasValue
                 && request.OwnerInstitutionId != Guid.Empty && request.AggregationGroupSize is null,
             DataSharingScope.NationalAggregation => request.OwnerInstitutionId is null
-                && request.AggregationGroupSize is >= 10
-                && IsValidAggregation(request.DataDomain, request.Purpose, request.Classification, request.AggregationGroupSize),
+                && request.AggregationGroupSize is >= 1
+                && IsValidAggregation(request.DataDomain, request.Purpose, request.Classification),
             _ => false
         };
     }
 
     private static bool IsValidAggregation(
-        string? domain, string? purpose, DataClassification classification, int? groupSize)
+        string? domain, string? purpose, DataClassification classification)
     {
         if (string.IsNullOrWhiteSpace(domain) || string.IsNullOrWhiteSpace(purpose)) return false;
         return domain.Trim().StartsWith("national-aggregate.", StringComparison.OrdinalIgnoreCase)
             && purpose.Trim().ToLowerInvariant() is "national-reporting" or "quality-assurance"
-            && classification <= DataClassification.Internal
-            && groupSize is >= 10;
+            && classification <= DataClassification.Internal;
     }
 
     private static DataSharingAuditEvent CreateAudit(
