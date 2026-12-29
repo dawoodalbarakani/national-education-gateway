@@ -71,7 +71,7 @@ public sealed class OrganizationLifecycleTests : IClassFixture<NegApiFactory>
         Assert.NotEqual(initialVersion, closed.RootElement.GetProperty("version").GetGuid());
 
         var reactivation = await client.PostAsJsonAsync(
-            $"/api/v1/registry/institutions/{institutionId}/lifecycle",
+            $"/api/v1/registry/lifecycle/institutions/{institutionId}",
             new { action = "activate", reason = "Attempt to reopen a closed institution" });
         Assert.Equal(HttpStatusCode.Conflict, reactivation.StatusCode);
 
@@ -93,17 +93,17 @@ public sealed class OrganizationLifecycleTests : IClassFixture<NegApiFactory>
         var ministryId = await CreateMinistryAsync(client, "Pending Ministry");
 
         var approveBeforeSubmit = await client.PostAsJsonAsync(
-            $"/api/v1/registry/ministries/{ministryId}/lifecycle",
+            $"/api/v1/registry/lifecycle/ministries/{ministryId}",
             new { action = "approve", reason = "Approval before submission" });
         Assert.Equal(HttpStatusCode.Conflict, approveBeforeSubmit.StatusCode);
 
         var mergeWithoutTarget = await client.PostAsJsonAsync(
-            $"/api/v1/registry/ministries/{ministryId}/lifecycle",
+            $"/api/v1/registry/lifecycle/ministries/{ministryId}",
             new { action = "merge", reason = "Missing merge target" });
         Assert.Equal(HttpStatusCode.Conflict, mergeWithoutTarget.StatusCode);
 
         var invalidAction = await client.PostAsJsonAsync(
-            $"/api/v1/registry/ministries/{ministryId}/lifecycle",
+            $"/api/v1/registry/lifecycle/ministries/{ministryId}",
             new { action = "delete", reason = "Unsupported lifecycle operation" });
         Assert.Equal(HttpStatusCode.BadRequest, invalidAction.StatusCode);
     }
