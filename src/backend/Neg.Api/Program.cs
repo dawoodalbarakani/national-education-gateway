@@ -202,7 +202,6 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
-app.UseMiddleware<InstitutionTenantContextMiddleware>();
 app.Use(async (context, next) =>
 {
     var privilegedRoles = context.RequestServices.GetRequiredService<IConfiguration>()
@@ -227,6 +226,7 @@ app.Use(async (context, next) =>
 
     await next();
 });
+app.UseMiddleware<InstitutionTenantContextMiddleware>();
 app.UseAuthorization();
 
 app.MapGet("/", (IOptions<PlatformOptions> options) => Results.Ok(new
