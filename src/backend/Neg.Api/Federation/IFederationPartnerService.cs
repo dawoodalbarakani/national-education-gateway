@@ -8,6 +8,8 @@ public interface IFederationPartnerService
         CancellationToken cancellationToken = default);
     Task<FederationOperationResult<FederationPartnerDto>> SuspendPartnerAsync(
         Guid partnerId, CancellationToken cancellationToken = default);
+    Task<FederationOperationResult<FederationPartnerDto>> ActivatePartnerAsync(
+        Guid partnerId, CancellationToken cancellationToken = default);
     Task<FederationOperationResult<FederationPartnerSecretDto>> RotateSecretAsync(
         Guid partnerId, CancellationToken cancellationToken = default);
     Task<FederationOperationResult<FederationTokenResponse>> IssueTokenAsync(
