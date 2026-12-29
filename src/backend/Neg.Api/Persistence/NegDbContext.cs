@@ -21,6 +21,8 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
     public DbSet<RegistryAuditEvent> RegistryAuditEvents => Set<RegistryAuditEvent>();
     public DbSet<AdministrativeUnitType> AdministrativeUnitTypes => Set<AdministrativeUnitType>();
     public DbSet<AdministrativeUnit> AdministrativeUnits => Set<AdministrativeUnit>();
+    public DbSet<EducationalInstitutionType> EducationalInstitutionTypes => Set<EducationalInstitutionType>();
+    public DbSet<EducationalInstitution> EducationalInstitutions => Set<EducationalInstitution>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -235,6 +237,49 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
                 table.HasCheckConstraint("CK_AdministrativeUnits_Validity",
                     "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\"");
             });
+        });
+
+        builder.Entity<EducationalInstitutionType>(entity =>
+        {
+            entity.HasKey(type => type.Id);
+            entity.Property(type => type.Key).HasMaxLength(48).IsRequired();
+            entity.Property(type => type.Name).HasMaxLength(120).IsRequired();
+            entity.Property(type => type.CreatedAt).IsRequired();
+            entity.HasIndex(type => type.Key).IsUnique();
+            entity.ToTable("EducationalInstitutionTypes");
+        });
+
+        builder.Entity<EducationalInstitution>(entity =>
+        {
+            entity.HasKey(institution => institution.Id);
+            entity.Property(institution => institution.Code).HasMaxLength(32).IsRequired();
+            entity.Property(institution => institution.OfficialName).HasMaxLength(200).IsRequired();
+            entity.Property(institution => institution.DisplayName).HasMaxLength(160).IsRequired();
+            entity.Property(institution => institution.OwnershipType).IsRequired();
+            entity.Property(institution => institution.OwnerName).HasMaxLength(160).IsRequired();
+            entity.Property(institution => institution.Status).IsRequired();
+            entity.Property(institution => institution.ValidFrom).IsRequired();
+            entity.Property(institution => institution.CreatedAt).IsRequired();
+            entity.Property(institution => institution.UpdatedAt).IsRequired();
+            entity.Property(institution => institution.Version).IsConcurrencyToken();
+            entity.HasOne<EducationalInstitutionType>()
+                .WithMany()
+                .HasForeignKey(institution => institution.InstitutionTypeId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<MinistryAuthority>()
+                .WithMany()
+                .HasForeignKey(institution => institution.MinistryAuthorityId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AdministrativeUnit>()
+                .WithMany()
+                .HasForeignKey(institution => institution.AdministrativeUnitId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(institution => institution.Code).IsUnique();
+            entity.HasIndex(institution => new { institution.MinistryAuthorityId, institution.Status });
+            entity.HasIndex(institution => new { institution.AdministrativeUnitId, institution.Status });
+            entity.ToTable("EducationalInstitutions", table =>
+                table.HasCheckConstraint("CK_EducationalInstitutions_Validity",
+                    "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\""));
         });
     }
 }
