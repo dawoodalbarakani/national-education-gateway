@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
@@ -175,6 +177,19 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddAuthorization();
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("federation-token", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<InstitutionTenantContext>();
 builder.Services.AddScoped<IInstitutionTenantContext>(services =>
@@ -236,6 +251,7 @@ app.Use(async (context, next) =>
 app.UseMiddleware<InstitutionTenantContextMiddleware>();
 app.UseMiddleware<FederationAuthenticationMiddleware>();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapGet("/", (IOptions<PlatformOptions> options) => Results.Ok(new
 {
