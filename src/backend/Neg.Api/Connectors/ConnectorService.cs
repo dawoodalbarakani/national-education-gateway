@@ -223,6 +223,33 @@ public sealed partial class ConnectorService(
         return Success(ToHealthDto(health), 201);
     }
 
+    public async Task<ConnectorOperationResult<IReadOnlyList<ConnectorAuditDto>>> ListAuditAsync(
+        ClaimsPrincipal actor,
+        Guid institutionId,
+        Guid connectorId,
+        string? correlationId,
+        CancellationToken cancellationToken = default)
+    {
+        if (ActorId(actor) is null)
+            return Failure<IReadOnlyList<ConnectorAuditDto>>(401, "unauthenticated");
+        if (!TenantMatches(actor, institutionId))
+            return Failure<IReadOnlyList<ConnectorAuditDto>>(404, "tenant_context_mismatch");
+        if (!await IsAuthorizedAsync(actor, institutionId, connectorId, "read", correlationId, cancellationToken))
+            return Failure<IReadOnlyList<ConnectorAuditDto>>(403, "connector_read_forbidden");
+        if (!await database.IntegrationConnectors.AsNoTracking().AnyAsync(item =>
+            item.Id == connectorId && item.InstitutionId == institutionId, cancellationToken))
+            return Failure<IReadOnlyList<ConnectorAuditDto>>(404, "connector_not_found");
+
+        var events = await database.ConnectorAuditEvents.AsNoTracking()
+            .Where(item => item.ConnectorId == connectorId && item.InstitutionId == institutionId)
+            .OrderByDescending(item => item.OccurredAt)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+        return Success<IReadOnlyList<ConnectorAuditDto>>(events.Select(item => new ConnectorAuditDto(
+            item.Id, item.ConnectorId, item.ActorUserId, item.Action, item.ReasonCode, item.Reason, item.OccurredAt))
+            .ToArray(), 200);
+    }
+
     public async Task<ConnectorOperationResult<IReadOnlyList<ConnectorHealthDto>>> ListHealthAsync(
         ClaimsPrincipal actor,
         Guid institutionId,
