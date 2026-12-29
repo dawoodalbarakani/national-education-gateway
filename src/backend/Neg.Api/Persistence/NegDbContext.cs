@@ -7,9 +7,47 @@ using Neg.Api.Registry;
 
 namespace Neg.Api.Persistence;
 
-public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
+public sealed class NegDbContext(
+    DbContextOptions<NegDbContext> options,
+    IInstitutionTenantContext? tenantContext = null)
     : IdentityDbContext<NegUser, IdentityRole<Guid>, Guid>(options)
 {
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        EnforceTenantWriteBoundary();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        EnforceTenantWriteBoundary();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void EnforceTenantWriteBoundary()
+    {
+        if (tenantContext?.IsResolved != true) return;
+        var tenantId = tenantContext.InstitutionId;
+        foreach (var entry in ChangeTracker.Entries().Where(entry =>
+            entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        {
+            var entityTenantId = entry.Entity switch
+            {
+                InstitutionMembership value => value.InstitutionId,
+                InstitutionMembershipLifecycleEvent value => value.InstitutionId,
+                InstitutionRole value => value.InstitutionId,
+                MembershipRole value => value.InstitutionId,
+                RolePermission value => value.InstitutionId,
+                AuthorizationDecisionAudit value => value.InstitutionId,
+                _ => (Guid?)null
+            };
+            if (entityTenantId.HasValue && entityTenantId != tenantId)
+                throw new UnauthorizedAccessException("A persistence write cannot cross the resolved institution tenant boundary.");
+        }
+    }
+
     public DbSet<InstitutionMembership> InstitutionMemberships => Set<InstitutionMembership>();
     public DbSet<InstitutionMembershipLifecycleEvent> InstitutionMembershipLifecycleEvents => Set<InstitutionMembershipLifecycleEvent>();
     public DbSet<InstitutionRole> InstitutionRoles => Set<InstitutionRole>();
