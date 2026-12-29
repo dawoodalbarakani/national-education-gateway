@@ -119,7 +119,7 @@ public static class NationalRegistryAuditExplorerEndpoints
             var separator = decoded.LastIndexOf('|');
             return separator > 0 &&
                 DateTimeOffset.TryParse(decoded[..separator], CultureInfo.InvariantCulture,
-                    DateTimeStyles.RoundtripKind, out occurredAt) &&
+                    DateTimeStyles.None, out occurredAt) &&
                 Guid.TryParseExact(decoded[(separator + 1)..], "D", out id);
         }
         catch (FormatException)
