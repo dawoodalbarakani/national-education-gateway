@@ -56,7 +56,7 @@ public static partial class CountryRegistryEndpoints
                 CountryCode = code,
                 CountryName = name,
                 TimeZoneId = timeZone,
-                Status = RegistryStatus.Draft,
+                Status = RegistryStatus.Active,
                 CreatedAt = now,
                 UpdatedAt = now,
                 Version = Guid.NewGuid()
@@ -119,7 +119,7 @@ public static partial class CountryRegistryEndpoints
                 Id = Guid.NewGuid(),
                 Code = code,
                 Name = name,
-                Status = RegistryStatus.Active,
+                Status = RegistryStatus.Draft,
                 ValidFrom = validFrom,
                 ValidTo = request.ValidTo,
                 CreatedAt = now,
