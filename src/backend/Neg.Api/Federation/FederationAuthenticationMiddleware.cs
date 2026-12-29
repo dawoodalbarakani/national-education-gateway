@@ -41,7 +41,7 @@ public sealed class FederationAuthenticationMiddleware(RequestDelegate next)
             return;
         }
 
-        var authorization = context.Request.Headers.Authorization.ToString();
+        var authorization = context.Request.Headers["Authorization"].ToString();
         if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
