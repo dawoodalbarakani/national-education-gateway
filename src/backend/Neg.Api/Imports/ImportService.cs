@@ -248,7 +248,12 @@ public sealed partial class ImportService(
         if (retryOnly && eligible.All(record => record.AttemptCount >= MaximumAttempts))
             return Failure<ImportBatchDetailsDto>(409, "maximum_import_attempts_exceeded");
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var currentTransaction = database.Database.CurrentTransaction;
+        var ownsTransaction = currentTransaction is null;
+        var transaction = currentTransaction ?? await database.Database.BeginTransactionAsync(cancellationToken);
+        const string savepointName = "neg_import_process";
+        if (!ownsTransaction)
+            await transaction.CreateSavepointAsync(savepointName, cancellationToken);
         try
         {
             batch.Status = ImportBatchStatus.Processing;
@@ -352,13 +357,24 @@ public sealed partial class ImportService(
             batch.UpdatedAt = DateTimeOffset.UtcNow;
             batch.Version = Guid.NewGuid();
             await database.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            if (ownsTransaction)
+                await transaction.CommitAsync(cancellationToken);
+            else
+                await transaction.ReleaseSavepointAsync(savepointName, cancellationToken);
             return Success(await GetDetailsAsync(batch, cancellationToken), 200);
         }
         catch (DbUpdateException)
         {
-            await transaction.RollbackAsync(CancellationToken.None);
-            await transaction.DisposeAsync();
+            if (ownsTransaction)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                await transaction.DisposeAsync();
+                ownsTransaction = false;
+            }
+            else
+            {
+                await transaction.RollbackToSavepointAsync(savepointName, CancellationToken.None);
+            }
             database.ChangeTracker.Clear();
             var failedBatch = await database.ImportBatches.SingleAsync(item =>
                 item.Id == batchId && item.InstitutionId == institutionId, cancellationToken);
@@ -398,6 +414,11 @@ public sealed partial class ImportService(
             failedBatch.Version = Guid.NewGuid();
             await database.SaveChangesAsync(cancellationToken);
             return Success(await GetDetailsAsync(failedBatch, cancellationToken), 503);
+        }
+        finally
+        {
+            if (ownsTransaction)
+                await transaction.DisposeAsync();
         }
     }
 
