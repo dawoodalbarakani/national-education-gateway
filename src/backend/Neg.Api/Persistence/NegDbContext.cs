@@ -66,6 +66,7 @@ public sealed class NegDbContext(DbContextOptions<NegDbContext> options)
                 .HasForeignKey(entry => new { entry.MembershipId, entry.InstitutionId })
                 .HasPrincipalKey(membership => new { membership.Id, membership.InstitutionId })
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(entry => new { entry.MembershipId, entry.InstitutionId });
             entity.HasIndex(entry => new { entry.InstitutionId, entry.MembershipId, entry.OccurredAt });
             entity.HasIndex(entry => new { entry.ActorUserId, entry.OccurredAt });
             entity.ToTable("InstitutionMembershipLifecycleEvents");
