@@ -75,6 +75,13 @@ public sealed class OrganizationLifecycleTests : IClassFixture<NegApiFactory>
             new { action = "activate", reason = "Attempt to reopen a closed institution" });
         Assert.Equal(HttpStatusCode.Conflict, reactivation.StatusCode);
 
+        var ministryAuditResponse = await client.GetAsync($"/api/v1/admin/ministries/{sourceId:D}/audit?limit=100");
+        Assert.Equal(HttpStatusCode.OK, ministryAuditResponse.StatusCode);
+        using var ministryAudit = System.Text.Json.JsonDocument.Parse(await ministryAuditResponse.Content.ReadAsStringAsync());
+        Assert.Contains(ministryAudit.RootElement.GetProperty("items").EnumerateArray(), entry =>
+            entry.GetProperty("action").GetString() == "merged"
+            && entry.GetProperty("relatedRecordId").GetString() == targetId.ToString("D"));
+
         var auditResponse = await client.GetAsync(
             $"/api/v1/registry/audit?recordType=MinistryAuthority&recordId={sourceId:D}");
         Assert.Equal(HttpStatusCode.OK, auditResponse.StatusCode);

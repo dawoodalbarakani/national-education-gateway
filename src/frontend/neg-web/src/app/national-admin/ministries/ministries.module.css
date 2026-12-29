@@ -43,3 +43,11 @@
 .details dd{margin:.35rem 0 0;overflow-wrap:anywhere;font-size:.85rem}
 .footer{max-width:90rem;width:100%;margin:0 auto;color:#63738d;font-size:.78rem;padding:.5rem}
 @media(max-width:700px){.header,.panelTitle{align-items:stretch;flex-direction:column}.stats{grid-template-columns:1fr}.form,.details{grid-template-columns:1fr}.form h3,.wide,.hint{grid-column:auto}}
+
+.auditList{display:grid;gap:.75rem}
+.auditItem{border:1px solid #e1e8f1;border-radius:.7rem;padding:.9rem;background:#fbfcfe;display:grid;gap:.4rem}
+.auditHeading{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.auditHeading strong{color:#234a78}
+.auditHeading time,.auditItem small{color:#63738d;font-size:.78rem}
+.auditItem p{margin:0;color:#405574;line-height:1.7;font-size:.88rem}
+.auditItem small{overflow-wrap:anywhere}

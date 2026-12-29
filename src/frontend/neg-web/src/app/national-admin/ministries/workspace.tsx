@@ -3,6 +3,19 @@
 import { useCallback, useEffect, useState } from "react";
 import styles from "./ministries.module.css";
 
+type MinistryAuditEvent = {
+  id: string;
+  action: string;
+  actorUserId: string;
+  previousStatus?: string | number | null;
+  newStatus?: string | number | null;
+  relatedRecordId?: string | null;
+  reasonCode: string;
+  reason?: string | null;
+  correlationId?: string | null;
+  occurredAt: string;
+};
+
 type Ministry = {
   id: string;
   code: string;
@@ -73,6 +86,9 @@ export default function MinistryAuthorityWorkspace() {
   const [selectedId, setSelectedId] = useState("");
   const [action, setAction] = useState("");
   const [reason, setReason] = useState("");
+  const [auditItems, setAuditItems] = useState<MinistryAuditEvent[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -91,6 +107,27 @@ export default function MinistryAuthorityWorkspace() {
     const timer = window.setTimeout(() => { void load(); }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (!selectedId) {
+        setAuditItems([]);
+        setAuditError("");
+        setAuditLoading(false);
+        return;
+      }
+      setAuditLoading(true);
+      setAuditError("");
+      void request<{ items: MinistryAuditEvent[] }>(`/api/v1/admin/ministries/${selectedId}/audit`)
+        .then((result) => { if (active) setAuditItems(result.items); })
+        .catch((caught) => {
+          if (active) setAuditError(caught instanceof Error ? caught.message : "تعذر تحميل سجل التدقيق.");
+        })
+        .finally(() => { if (active) setAuditLoading(false); });
+    }, 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [selectedId]);
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
   const availableActions = selected ? (() => {
@@ -214,6 +251,31 @@ export default function MinistryAuthorityWorkspace() {
               <button className={styles.primary} type="submit" disabled={busy || !action || reason.trim().length < 3}>{busy ? "جارٍ التنفيذ..." : "تنفيذ الإجراء وتسجيل التدقيق"}</button>
             </form>
           ) : <p className={styles.muted}>لا توجد انتقالات متاحة لهذه الحالة. الجهات المنشأة حديثاً تبدأ كمسودة؛ وتخضع دورة اعتمادها لمسار الحوكمة المعرّف في الخادم.</p>}
+        </section>
+      )}
+
+      {selected && (
+        <section className={styles.panel}>
+          <div className={styles.panelTitle}>
+            <div><p className={styles.eyebrow}>الشفافية والمساءلة</p><h2>سجل تدقيق الجهة الوزارية</h2></div>
+            <span className={styles.status}>الأحدث أولاً · حتى 50 حدثاً</span>
+          </div>
+          {auditLoading ? <p className={styles.muted}>جارٍ تحميل سجل التدقيق...</p>
+            : auditError ? <p className={styles.error} role="alert">{auditError}</p>
+            : auditItems.length === 0 ? <p className={styles.empty}>لا توجد أحداث تدقيق مسجلة لهذه الجهة.</p>
+            : <div className={styles.auditList}>
+                {auditItems.map((entry) => (
+                  <article className={styles.auditItem} key={entry.id}>
+                    <div className={styles.auditHeading}><strong>{entry.action}</strong><time dateTime={entry.occurredAt}>{dateLabel(entry.occurredAt)}</time></div>
+                    <p>{entry.reason || entry.reasonCode}</p>
+                    <small>المنفذ: <bdi>{entry.actorUserId}</bdi></small>
+                    {entry.previousStatus != null && <small>الحالة السابقة: {statusLabel(entry.previousStatus)}</small>}
+                    {entry.newStatus != null && <small>الحالة الجديدة: {statusLabel(entry.newStatus)}</small>}
+                    {entry.relatedRecordId && <small>السجل المرتبط: <bdi>{entry.relatedRecordId}</bdi></small>}
+                    {entry.correlationId && <small>معرّف التتبع: <bdi>{entry.correlationId}</bdi></small>}
+                  </article>
+                ))}
+              </div>}
         </section>
       )}
 
