@@ -248,6 +248,7 @@ app.MapOidcAuthenticationEndpoints();
 app.MapInstitutionMembershipEndpoints();
 app.MapCountryRegistryEndpoints();
 app.MapAdministrativeHierarchyEndpoints();
+app.MapEducationalInstitutionEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
