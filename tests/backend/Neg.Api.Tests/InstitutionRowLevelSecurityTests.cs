@@ -6,6 +6,7 @@ using Neg.Api.Persistence;
 using Neg.Api.Registry;
 using Neg.Api.Federation;
 using Neg.Api.Connectors;
+using Neg.Api.Imports;
 using Npgsql;
 
 namespace Neg.Api.Tests;
@@ -28,7 +29,11 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
         "FederationExchangeAuditEvents",
         "IntegrationConnectors",
         "ConnectorHealthEvents",
-        "ConnectorAuditEvents"
+        "ConnectorAuditEvents",
+        "ImportBatches",
+        "ImportRecords",
+        "ImportedRecords",
+        "ImportAttempts"
     ];
 
     private readonly NegApiFactory _factory;
@@ -70,7 +75,9 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                 ? "federation_tenant_select"
                 : table.StartsWith("Connector", StringComparison.Ordinal) || table == "IntegrationConnectors"
                     ? "connector_tenant_select"
-                    : "institution_tenant_isolation";
+                    : table.StartsWith("Import", StringComparison.Ordinal)
+                        ? "import_tenant_select"
+                        : "institution_tenant_isolation";
             await using var definitionCommand = new NpgsqlCommand(
                 "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
                 "AND tablename = @table AND policyname = @policy", connection);
@@ -78,19 +85,30 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
             definitionCommand.Parameters.AddWithValue("policy", selectPolicy);
             Assert.Equal(1L, (long)(await definitionCommand.ExecuteScalarAsync())!);
             if (table is "DataSharingAuditEvents" or "FederationExchangeRecords" or "FederationExchangeAuditEvents"
-                or "IntegrationConnectors" or "ConnectorHealthEvents" or "ConnectorAuditEvents")
+                or "IntegrationConnectors" or "ConnectorHealthEvents" or "ConnectorAuditEvents"
+                or "ImportBatches" or "ImportRecords" or "ImportedRecords" or "ImportAttempts")
             {
                 var insertPolicy = table.StartsWith("Federation", StringComparison.Ordinal)
                     ? "federation_tenant_insert"
                     : table.StartsWith("Connector", StringComparison.Ordinal) || table == "IntegrationConnectors"
                         ? "connector_tenant_insert"
-                        : "institution_tenant_insert";
+                        : table.StartsWith("Import", StringComparison.Ordinal)
+                            ? "import_tenant_insert"
+                            : "institution_tenant_insert";
                 await using var insertPolicyCommand = new NpgsqlCommand(
                     "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
                     "AND tablename = @table AND policyname = @policy", connection);
                 insertPolicyCommand.Parameters.AddWithValue("table", table);
                 insertPolicyCommand.Parameters.AddWithValue("policy", insertPolicy);
                 Assert.Equal(1L, (long)(await insertPolicyCommand.ExecuteScalarAsync())!);
+            }
+            if (table is "ImportBatches" or "ImportRecords" or "ImportedRecords")
+            {
+                await using var importUpdatePolicyCommand = new NpgsqlCommand(
+                    "SELECT COUNT(*) FROM pg_policies WHERE schemaname = 'public' " +
+                    "AND tablename = @table AND policyname = 'import_tenant_update'", connection);
+                importUpdatePolicyCommand.Parameters.AddWithValue("table", table);
+                Assert.Equal(1L, (long)(await importUpdatePolicyCommand.ExecuteScalarAsync())!);
             }
             if (table == "IntegrationConnectors")
             {
@@ -449,6 +467,77 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                 Action = "created",
                 ReasonCode = "rls_test",
                 OccurredAt = now
+            });
+        }
+
+        foreach (var tenantId in new[] { tenantA, tenantB })
+        {
+            var batchId = Guid.NewGuid();
+            var recordId = Guid.NewGuid();
+            var now = DateTimeOffset.UtcNow;
+            const string payload = "{\"externalReference\":\"RLS-KEY\",\"code\":\"RLS-KEY\",\"name\":\"RLS Import Record\",\"status\":\"active\"}";
+            database.ImportBatches.Add(new ImportBatch
+            {
+                Id = batchId,
+                InstitutionId = tenantId,
+                SourceSystem = "rls-test",
+                DataDomain = "institution.reference",
+                SchemaVersion = "1.0",
+                Classification = 1,
+                Mode = ImportMode.CreateOnly,
+                IdempotencyKey = $"rls-import-{tenantId:N}",
+                RequestHash = new string('A', 64),
+                Status = ImportBatchStatus.Completed,
+                TotalRows = 1,
+                ValidRows = 1,
+                ImportedRows = 1,
+                CreatedByUserId = userId,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Version = Guid.NewGuid()
+            });
+            database.ImportRecords.Add(new ImportRecord
+            {
+                Id = recordId,
+                BatchId = batchId,
+                InstitutionId = tenantId,
+                RowNumber = 1,
+                RecordKey = "RLS-KEY",
+                PayloadHash = new string('B', 64),
+                PayloadJson = payload,
+                ValidationErrorsJson = "[]",
+                Status = ImportRecordStatus.Imported,
+                AttemptCount = 1,
+                ProcessedAt = now,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Version = Guid.NewGuid()
+            });
+            database.ImportedRecords.Add(new ImportedRecord
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = tenantId,
+                DataDomain = "institution.reference",
+                RecordKey = "RLS-KEY",
+                PayloadHash = new string('B', 64),
+                PayloadJson = payload,
+                SourceSystem = "rls-test",
+                LastBatchId = batchId,
+                ImportedAt = now,
+                UpdatedAt = now,
+                Version = Guid.NewGuid()
+            });
+            database.ImportAttempts.Add(new ImportAttempt
+            {
+                Id = Guid.NewGuid(),
+                BatchId = batchId,
+                RecordId = recordId,
+                InstitutionId = tenantId,
+                AttemptNumber = 1,
+                Outcome = ImportAttemptOutcome.Imported,
+                CorrelationId = "rls-test",
+                StartedAt = now,
+                CompletedAt = now
             });
         }
 
