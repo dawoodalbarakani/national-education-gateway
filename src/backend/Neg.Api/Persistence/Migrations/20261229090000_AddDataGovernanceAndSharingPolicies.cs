@@ -207,8 +207,11 @@ public sealed class AddDataGovernanceAndSharingPolicies : Migration
             ALTER TABLE "DataSharingAuditEvents" ENABLE ROW LEVEL SECURITY;
             ALTER TABLE "DataSharingAuditEvents" FORCE ROW LEVEL SECURITY;
             CREATE POLICY "institution_tenant_isolation" ON "DataSharingAuditEvents"
+                FOR SELECT
                 USING ("OwnerInstitutionId" = NULLIF(current_setting('neg.tenant_id', true), '')::uuid
-                    OR "RecipientInstitutionId" = NULLIF(current_setting('neg.tenant_id', true), '')::uuid)
+                    OR "RecipientInstitutionId" = NULLIF(current_setting('neg.tenant_id', true), '')::uuid);
+            CREATE POLICY "institution_tenant_insert" ON "DataSharingAuditEvents"
+                FOR INSERT
                 WITH CHECK ("OwnerInstitutionId" = NULLIF(current_setting('neg.tenant_id', true), '')::uuid
                     OR "RecipientInstitutionId" = NULLIF(current_setting('neg.tenant_id', true), '')::uuid);
             """);
@@ -217,6 +220,7 @@ public sealed class AddDataGovernanceAndSharingPolicies : Migration
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql("""
+            DROP POLICY IF EXISTS "institution_tenant_insert" ON "DataSharingAuditEvents";
             DROP POLICY IF EXISTS "institution_tenant_isolation" ON "DataSharingAuditEvents";
             ALTER TABLE "DataSharingAuditEvents" NO FORCE ROW LEVEL SECURITY;
             ALTER TABLE "DataSharingAuditEvents" DISABLE ROW LEVEL SECURITY;
