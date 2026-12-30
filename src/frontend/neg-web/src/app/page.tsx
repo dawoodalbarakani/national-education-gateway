@@ -37,6 +37,7 @@ export default async function HomePage() {
         <nav aria-label="بوابات المنصة" className="home-actions">
           <Link className="home-link" href="/login">تسجيل الدخول</Link>
           <Link className="home-link" href="/institution">مساحة المؤسسة</Link>
+          <Link className="home-link" href="/ministry">مساحة الوزارة</Link>
           <Link className="home-link" href="/national-admin">الإدارة الوطنية</Link>
         </nav>
       </section>

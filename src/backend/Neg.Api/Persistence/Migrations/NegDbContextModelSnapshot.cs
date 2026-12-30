@@ -256,6 +256,26 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             });
         });
 
+        modelBuilder.Entity<MinistryMembership>(entity =>
+        {
+            entity.Property<Guid>("Id").ValueGeneratedOnAdd();
+            entity.Property<Guid>("UserId");
+            entity.Property<Guid>("MinistryAuthorityId");
+            entity.Property<MinistryPortalRole>("Role").HasColumnType("integer");
+            entity.Property<MinistryMembershipStatus>("Status").HasColumnType("integer");
+            entity.Property<DateTimeOffset>("ValidFrom").HasColumnType("timestamp with time zone");
+            entity.Property<DateTimeOffset?>("ExpiresAt").HasColumnType("timestamp with time zone");
+            entity.Property<DateTimeOffset?>("RevokedAt").HasColumnType("timestamp with time zone");
+            entity.Property<Guid>("CreatedByUserId");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone");
+            entity.Property<DateTimeOffset>("UpdatedAt").HasColumnType("timestamp with time zone");
+            entity.HasKey("Id");
+            entity.HasIndex("UserId", "MinistryAuthorityId").IsUnique().HasFilter("\"Status\" <> 3");
+            entity.HasIndex("MinistryAuthorityId", "Status", "ExpiresAt");
+            entity.ToTable("MinistryMemberships", table => table.HasCheckConstraint(
+                "CK_MinistryMemberships_Validity", "\"ExpiresAt\" IS NULL OR \"ExpiresAt\" > \"ValidFrom\""));
+        });
+
         modelBuilder.Entity<RegistryAuditEvent>(entity =>
         {
             entity.Property<Guid>("Id").ValueGeneratedOnAdd();
@@ -725,6 +745,16 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
                 table.HasCheckConstraint("CK_ImportAttempts_Outcome", "\"Outcome\" BETWEEN 1 AND 5");
             });
         });
+
+        modelBuilder.Entity<MinistryMembership>()
+            .HasOne<NegUser>().WithMany()
+            .HasForeignKey("UserId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
+
+        modelBuilder.Entity<MinistryMembership>()
+            .HasOne<MinistryAuthority>().WithMany()
+            .HasForeignKey("MinistryAuthorityId")
+            .OnDelete(DeleteBehavior.Restrict).IsRequired();
 
         modelBuilder.Entity<MinistryAuthority>()
             .HasOne<MinistryAuthority>().WithMany()
