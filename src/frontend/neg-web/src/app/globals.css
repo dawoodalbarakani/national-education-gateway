@@ -1,15 +1,60 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
 :root {
   color-scheme: dark;
   font-family: Arial, "Noto Sans Arabic", sans-serif;
   background: #0b1020;
   color: #f4f6fb;
-  --color-background: #0b1020;
-  --color-surface: rgb(17 25 45 / 92%);
-  --color-text: #f4f6fb;
-  --color-muted: #c3ccdc;
-  --color-accent: #9bb8f5;
-  --color-border: rgb(255 255 255 / 12%);
-  --radius-card: 1.5rem;
+  --background: oklch(0.985 0.006 90);
+  --foreground: oklch(0.23 0.025 245);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.23 0.025 245);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.23 0.025 245);
+  --primary: oklch(0.43 0.075 190);
+  --primary-foreground: oklch(0.99 0.003 90);
+  --secondary: oklch(0.94 0.012 185);
+  --secondary-foreground: oklch(0.29 0.035 220);
+  --muted: oklch(0.955 0.008 90);
+  --muted-foreground: oklch(0.51 0.025 235);
+  --accent: oklch(0.92 0.035 175);
+  --accent-foreground: oklch(0.27 0.05 195);
+  --destructive: oklch(0.58 0.2 25);
+  --border: oklch(0.89 0.014 205);
+  --input: oklch(0.87 0.018 205);
+  --ring: oklch(0.55 0.08 190);
+  --radius: 0.75rem;
+  --app-background: #0b1020;
+  --app-surface: rgb(17 25 45 / 92%);
+  --app-text: #f4f6fb;
+  --app-muted: #c3ccdc;
+  --app-accent: #9bb8f5;
+  --app-border: rgb(255 255 255 / 12%);
   --content-width: 48rem;
 }
 
@@ -26,17 +71,17 @@ body {
 body {
   background:
     radial-gradient(circle at 80% 10%, rgb(41 71 125 / 28%), transparent 35%),
-    var(--color-background);
-  color: var(--color-text);
+    var(--app-background);
+  color: var(--app-text);
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--app-accent);
   text-underline-offset: 0.2em;
 }
 
 a:focus-visible {
-  outline: 3px solid var(--color-accent);
+  outline: 3px solid var(--app-accent);
   outline-offset: 4px;
   border-radius: 0.25rem;
 }
@@ -51,14 +96,14 @@ a:focus-visible {
 .hero {
   width: min(100%, var(--content-width));
   padding: clamp(1.5rem, 6vw, 4rem);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 1.5rem;
+  background: var(--app-surface);
   box-shadow: 0 24px 80px rgb(0 0 0 / 24%);
 }
 
 .eyebrow {
-  color: var(--color-accent);
+  color: var(--app-accent);
   font-size: 0.875rem;
   letter-spacing: 0.04em;
 }
@@ -71,7 +116,7 @@ h1 {
 
 .description {
   max-width: 38rem;
-  color: var(--color-muted);
+  color: var(--app-muted);
   font-size: 1.125rem;
   line-height: 1.9;
 }
