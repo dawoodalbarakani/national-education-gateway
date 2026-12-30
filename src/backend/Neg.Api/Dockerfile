@@ -7,7 +7,7 @@ RUN dotnet restore "Neg.Api.csproj"
 COPY . .
 RUN dotnet publish "Neg.Api.csproj" --configuration Release --output /app/publish --no-restore /p:UseAppHost=false
 
-# Build a self-contained EF Core migration bundle for startup-time schema updates.
+# Build a self-contained EF Core 10 migration bundle for startup-time schema updates.
 RUN dotnet tool install --tool-path /tools dotnet-ef --version 10.0.16
 RUN ConnectionStrings__NegDatabase="Host=localhost;Port=5432;Database=neg;Username=neg_app;Password=build-only" \
     /tools/dotnet-ef migrations bundle --project Neg.Api.csproj --startup-project Neg.Api.csproj \
@@ -15,6 +15,8 @@ RUN ConnectionStrings__NegDatabase="Host=localhost;Port=5432;Database=neg;Userna
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 COPY --from=build /app/publish .
