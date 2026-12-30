@@ -65,7 +65,7 @@ public sealed class NationalRegistryAuditExplorerAuthorizationTests : IClassFixt
     public async Task Audit_explorer_rejects_invalid_pagination_and_filters()
     {
         using var client = CreateClient();
-        var username = await CreatePrivilegedUserAsync();
+        var username = await CreatePrivilegedUserAsync("PlatformAdministrator");
         const string password = "Correct-Horse-Battery-42!";
 
         await EnrollAuthenticatorAsync(client, username, password);
@@ -106,7 +106,7 @@ public sealed class NationalRegistryAuditExplorerAuthorizationTests : IClassFixt
         }
 
         using var client = CreateClient();
-        var username = await CreatePrivilegedUserAsync();
+        var username = await CreatePrivilegedUserAsync("PlatformAdministrator");
         const string password = "Correct-Horse-Battery-42!";
         await EnrollAuthenticatorAsync(client, username, password);
 
