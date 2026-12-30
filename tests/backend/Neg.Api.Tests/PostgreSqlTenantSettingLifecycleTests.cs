@@ -8,6 +8,8 @@ public sealed class PostgreSqlTenantSettingLifecycleTests
     [Fact]
     public async Task Tenant_setting_is_transaction_local_and_does_not_leak_when_a_connection_is_reused()
     {
+        await ProvisionRuntimeRoleAsync();
+
         var connectionString = Environment.GetEnvironmentVariable("NEG_RLS_TEST_DATABASE");
         Assert.False(string.IsNullOrWhiteSpace(connectionString),
             "NEG_RLS_TEST_DATABASE must point to the dedicated non-superuser, non-BYPASSRLS runtime role.");
@@ -38,6 +40,31 @@ public sealed class PostgreSqlTenantSettingLifecycleTests
         }
 
         Assert.Equal("<unset>", await ReadTenantSettingAsync(connection));
+    }
+
+    private static async Task ProvisionRuntimeRoleAsync()
+    {
+        var adminConnectionString = Environment.GetEnvironmentVariable("NEG_TEST_DATABASE");
+        Assert.False(string.IsNullOrWhiteSpace(adminConnectionString),
+            "NEG_TEST_DATABASE must provide the isolated PostgreSQL test administrator connection.");
+
+        await using var connection = new NpgsqlConnection(adminConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("""
+            DO $neg$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'neg_runtime') THEN
+                    CREATE ROLE neg_runtime LOGIN PASSWORD 'neg_runtime_test'
+                        NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+                ELSE
+                    ALTER ROLE neg_runtime WITH LOGIN PASSWORD 'neg_runtime_test'
+                        NOSUPERUSER NOBYPASSRLS;
+                END IF;
+            END
+            $neg$;
+            GRANT CONNECT ON DATABASE neg_test TO neg_runtime;
+            """, connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     private static async Task SetTenantAsync(
