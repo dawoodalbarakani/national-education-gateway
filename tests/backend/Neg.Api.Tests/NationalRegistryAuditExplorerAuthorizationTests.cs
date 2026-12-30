@@ -46,11 +46,13 @@ public sealed class NationalRegistryAuditExplorerAuthorizationTests : IClassFixt
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    [Fact]
-    public async Task Enabled_national_administrator_can_read_audit_explorer()
+    [Theory]
+    [InlineData("PlatformAdministrator")]
+    [InlineData("CountryAdministrator")]
+    public async Task Enabled_national_administrator_can_read_audit_explorer(string roleName)
     {
         using var client = CreateClient();
-        var username = await CreatePrivilegedUserAsync();
+        var username = await CreatePrivilegedUserAsync(roleName);
         const string password = "Correct-Horse-Battery-42!";
 
         await EnrollAuthenticatorAsync(client, username, password);
@@ -63,7 +65,7 @@ public sealed class NationalRegistryAuditExplorerAuthorizationTests : IClassFixt
     public async Task Audit_explorer_rejects_invalid_pagination_and_filters()
     {
         using var client = CreateClient();
-        var username = await CreatePrivilegedUserAsync();
+        var username = await CreatePrivilegedUserAsync("PlatformAdministrator");
         const string password = "Correct-Horse-Battery-42!";
 
         await EnrollAuthenticatorAsync(client, username, password);
@@ -104,7 +106,7 @@ public sealed class NationalRegistryAuditExplorerAuthorizationTests : IClassFixt
         }
 
         using var client = CreateClient();
-        var username = await CreatePrivilegedUserAsync();
+        var username = await CreatePrivilegedUserAsync("PlatformAdministrator");
         const string password = "Correct-Horse-Battery-42!";
         await EnrollAuthenticatorAsync(client, username, password);
 
@@ -147,15 +149,13 @@ public sealed class NationalRegistryAuditExplorerAuthorizationTests : IClassFixt
             BaseAddress = new Uri("https://localhost")
         });
 
-    private async Task<string> CreatePrivilegedUserAsync()
+    private async Task<string> CreatePrivilegedUserAsync(string roleName)
     {
         const string password = "Correct-Horse-Battery-42!";
         var username = $"registry-audit-admin-{Guid.NewGuid():N}";
         await using var scope = _factory.Services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<NegUser>>();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-        const string roleName = "PlatformAdministrator";
-
         if (!await roles.RoleExistsAsync(roleName))
             Assert.True((await roles.CreateAsync(new IdentityRole<Guid>(roleName))).Succeeded);
 
