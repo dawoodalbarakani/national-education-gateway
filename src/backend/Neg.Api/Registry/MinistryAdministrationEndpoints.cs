@@ -79,6 +79,8 @@ public static class MinistryAdministrationEndpoints
             return Results.Conflict(new { error = "protected_ministry_administrator" });
         if (target.Status == MinistryMembershipStatus.Revoked)
             return Results.Conflict(new { error = "revoked_membership_is_terminal" });
+        if (target.Status == MinistryMembershipStatus.Pending)
+            return Results.Conflict(new { error = "pending_membership_requires_national_provisioning" });
 
         var now = DateTimeOffset.UtcNow;
         var previousStatus = target.Status;
