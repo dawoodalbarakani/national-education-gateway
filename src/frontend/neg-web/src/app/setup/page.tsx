@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";\nimport type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 type SetupState = "checking" | "available" | "completed" | "unavailable";
