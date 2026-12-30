@@ -60,9 +60,9 @@ public sealed class PostgreSqlTenantSettingLifecycleTests
                     ALTER ROLE neg_runtime WITH LOGIN PASSWORD 'neg_runtime_test'
                         NOSUPERUSER NOBYPASSRLS;
                 END IF;
+                EXECUTE format('GRANT CONNECT ON DATABASE %I TO neg_runtime', current_database());
             END
             $neg$;
-            GRANT CONNECT ON DATABASE neg_test TO neg_runtime;
             """, connection);
         await command.ExecuteNonQueryAsync();
     }
