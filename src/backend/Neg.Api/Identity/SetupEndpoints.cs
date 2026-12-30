@@ -56,7 +56,7 @@ public static partial class SetupEndpoints
 
             await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
             await database.Database
-                .SqlQueryRaw<int>("SELECT 1 FROM pg_advisory_xact_lock(742019, 1)")
+                .SqlQueryRaw<int>("SELECT 1 AS \\"Value\\" FROM pg_advisory_xact_lock(742019, 1)")
                 .SingleAsync(cancellationToken);
 
             if (await HasAdministratorAsync(database, cancellationToken))
