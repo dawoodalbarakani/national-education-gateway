@@ -15,7 +15,8 @@ RUN ConnectionStrings__NegDatabase="Host=localhost;Port=5432;Database=neg;Userna
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
+# Coolify's HTTP health probe uses wget inside the container; Docker HEALTHCHECK uses curl.
+RUN apt-get update && apt-get install -y --no-install-recommends curl wget \
     && rm -rf /var/lib/apt/lists/*
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
