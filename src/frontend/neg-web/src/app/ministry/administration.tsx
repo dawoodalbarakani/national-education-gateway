@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 type Membership = {
   id: string;
@@ -29,6 +29,7 @@ export function MinistryAdministration({ code }: { code: string }) {
   const [members, setMembers] = useState<Membership[]>([]);
   const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -43,12 +44,10 @@ export function MinistryAdministration({ code }: { code: string }) {
       if (!membersResponse.ok || !institutionsResponse.ok) throw new Error("تعذر تحميل بيانات الإدارة.");
       const memberData = await membersResponse.json() as { memberships: Membership[] };
       const institutionData = await institutionsResponse.json() as { institutions: Institution[] };
-      setMembers(memberData.memberships); setInstitutions(institutionData.institutions);
+      setMembers(memberData.memberships); setInstitutions(institutionData.institutions); setLoaded(true);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "تعذر تحميل الإدارة."); }
     finally { setLoading(false); }
   }, [code]);
-
-  useEffect(() => { void load(); }, [load]);
 
   async function update(member: Membership, change: { role?: keyof typeof roleValues; status?: keyof typeof statusValues }) {
     if (change.status === "Revoked" && !window.confirm(`تأكيد إلغاء عضوية ${member.username ?? "المستخدم"} نهائياً؟`)) return;
@@ -70,7 +69,7 @@ export function MinistryAdministration({ code }: { code: string }) {
     <section className="hero" aria-labelledby="ministry-admin-title">
       <div className="home-actions">
         <div><p className="eyebrow">إدارة الصلاحيات والسجل</p><h2 id="ministry-admin-title">إدارة الوزارة</h2></div>
-        <button type="button" onClick={() => void load()} disabled={loading}>{loading ? "جارٍ التحميل…" : "تحديث البيانات"}</button>
+        <button type="button" onClick={() => void load()} disabled={loading}>{loading ? "جارٍ التحميل…" : loaded ? "تحديث البيانات" : "تحميل البيانات"}</button>
       </div>
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
