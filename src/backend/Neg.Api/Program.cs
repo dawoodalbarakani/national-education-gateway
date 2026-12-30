@@ -15,6 +15,7 @@ using Neg.Api.Registry;
 using Neg.Api.Federation;
 using Neg.Api.Connectors;
 using Neg.Api.Imports;
+using Neg.Api.Security;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
@@ -228,6 +229,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
+app.UseMiddleware<RequestSecurityMiddleware>();
 app.Use(async (context, next) =>
 {
     var privilegedRoles = context.RequestServices.GetRequiredService<IConfiguration>()
