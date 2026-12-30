@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import { MinistryAdministration } from "./administration";
 
 type MinistrySummary = {
   ministry: { id: string; code: string; name: string; status: string };
@@ -54,6 +55,7 @@ export default function MinistryPortalPage() {
         </div>
         <p className="description">تعرض هذه المرحلة مؤشرات سجل المؤسسات فقط. تتطلب بيانات المدارس والطلاب والموظفين صلاحيات مستقلة ومحددة.</p>
       </section>}
+      {summary?.membership.role === "MinistryAdministrator" && <MinistryAdministration code={summary.ministry.code} />}
       <footer><Link href="/">العودة إلى البوابة الرئيسية</Link></footer>
     </main>
   );
