@@ -277,6 +277,7 @@ app.MapGet("/api/v1/system/info", (IOptions<PlatformOptions> options) => Results
 .WithTags("System")
 .WithSummary("Returns public platform and API metadata.");
 
+app.MapSetupEndpoints();
 app.MapAuthenticationEndpoints();
 app.MapMultiFactorAuthenticationEndpoints();
 app.MapOidcAuthenticationEndpoints();

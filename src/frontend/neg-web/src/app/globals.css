@@ -157,3 +157,51 @@ h1 {
     }
   }
 }
+
+
+.setup-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.setup-form label {
+  margin-top: 0.5rem;
+  color: var(--app-muted);
+  font-weight: 600;
+}
+
+.setup-form input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--app-border);
+  border-radius: 0.65rem;
+  background: rgb(255 255 255 / 7%);
+  color: var(--app-text);
+  font: inherit;
+}
+
+.setup-form input:focus-visible,
+.setup-form button:focus-visible {
+  outline: 3px solid var(--app-accent);
+  outline-offset: 3px;
+}
+
+.setup-form button {
+  min-height: 3.25rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #9bb8f5;
+  color: #0b1020;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.setup-form button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}

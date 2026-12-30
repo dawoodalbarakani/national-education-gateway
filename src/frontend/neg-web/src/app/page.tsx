@@ -1,6 +1,27 @@
+import { redirect } from "next/navigation";
 import { publicEnvironment } from "@/config/env";
 
-export default function HomePage() {
+type SetupStatus = { setupRequired: boolean };
+
+async function getSetupRequired(): Promise<boolean | null> {
+  const apiOrigin = process.env.NEG_API_ORIGIN ?? "https://apineg.momken.com";
+  try {
+    const response = await fetch(`${apiOrigin}/api/v1/system/setup/status`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!response.ok) return null;
+    const status = (await response.json()) as SetupStatus;
+    return status.setupRequired;
+  } catch {
+    return null;
+  }
+}
+
+export default async function HomePage() {
+  const setupRequired = await getSetupRequired();
+  if (setupRequired === true) redirect("/setup");
+
   return (
     <main className="page">
       <section className="hero" aria-labelledby="page-title">
@@ -10,7 +31,7 @@ export default function HomePage() {
           منصة وطنية موحدة تدعم استقلال المؤسسات التعليمية وتكاملها.
         </p>
         <span className="status" role="status">
-          المنصة قيد التأسيس
+          {setupRequired === null ? "تعذر التحقق من حالة التهيئة حالياً" : "المنصة جاهزة"}
         </span>
       </section>
     </main>
