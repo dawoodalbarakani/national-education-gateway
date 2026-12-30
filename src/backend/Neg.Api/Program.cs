@@ -286,6 +286,7 @@ app.MapCountryRegistryEndpoints();
 app.MapNationalDashboardEndpoints();
 app.MapInstitutionPortalEndpoints();
 app.MapMinistryPortalEndpoints();
+app.MapMinistryAdministrationEndpoints();
 app.MapNationalInstitutionSearchEndpoints();
 app.MapNationalInstitutionAuditEndpoints();
 app.MapNationalMinistryAuditEndpoints();
