@@ -4,7 +4,7 @@ import { publicEnvironment } from "@/config/env";
 type SetupStatus = { setupRequired: boolean };
 
 async function getSetupRequired(): Promise<boolean | null> {
-  const apiOrigin = (process.env.NEG_API_ORIGIN ?? "https://apineg.momken.com").replace(/\\/+$/, "");
+  const apiOrigin = process.env.NEG_API_ORIGIN ?? "https://apineg.momken.com";
   try {
     const response = await fetch(`${apiOrigin}/api/v1/system/setup/status`, {
       cache: "no-store",
