@@ -1,6 +1,6 @@
 # Initial platform setup
 
-The frontend checks `GET /api/v1/system/setup/status` on the server before rendering the home page. If no user is assigned one of the platform, country, or institution administrator roles, visitors are redirected to `/setup`.
+The Next.js proxy checks `GET /api/v1/system/setup/status` for frontend page requests. If no user is assigned one of the platform, country, or institution administrator roles, visitors are redirected to `/setup`; once an administrator exists, direct visits to `/setup` are redirected to `/`.
 
 The setup page does not use an expiring setup token or a time-based window. It remains available until the first administrator is successfully created. `POST /api/v1/system/setup` creates the first `PlatformAdministrator` using the username/password identity model.
 
