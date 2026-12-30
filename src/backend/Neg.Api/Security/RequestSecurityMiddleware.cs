@@ -26,7 +26,7 @@ public sealed class RequestSecurityMiddleware(RequestDelegate next, IConfigurati
             return;
         }
 
-        if (string.Equals(context.Request.Headers["Sec-Fetch-Site"], "cross-site", StringComparison.OrdinalIgnoreCase)
+        if (string.Equals(context.Request.Headers["Sec-Fetch-Site"].ToString(), "cross-site", StringComparison.OrdinalIgnoreCase)
             && !SafeMethods.Contains(context.Request.Method))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -53,9 +53,9 @@ public sealed class RequestSecurityMiddleware(RequestDelegate next, IConfigurati
 
     private bool IsTrustedOrigin(HttpContext context)
     {
-        var rawOrigin = context.Request.Headers.Origin.ToString();
+        var rawOrigin = context.Request.Headers["Origin"].ToString();
         if (string.IsNullOrWhiteSpace(rawOrigin))
-            rawOrigin = context.Request.Headers.Referer.ToString();
+            rawOrigin = context.Request.Headers["Referer"].ToString();
 
         if (!Uri.TryCreate(rawOrigin, UriKind.Absolute, out var origin)
             || (origin.Scheme != Uri.UriSchemeHttps && origin.Scheme != Uri.UriSchemeHttp)
