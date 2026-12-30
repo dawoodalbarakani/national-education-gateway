@@ -91,8 +91,8 @@ public sealed class NationalDashboardAuthorizationTests : IClassFixture<NegApiFa
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("application/json", response.Content.Headers.ContentType?.MediaType);
         var body = await response.Content.ReadAsStringAsync();
-        Assert.Contains("\\"generatedAt\\"", body, StringComparison.Ordinal);
-        Assert.Contains("\\"educationalInstitutions\\"", body, StringComparison.Ordinal);
+        Assert.Contains("\"generatedAt\"", body, StringComparison.Ordinal);
+        Assert.Contains("\"educationalInstitutions\"", body, StringComparison.Ordinal);
     }
 
     private HttpClient CreateClient() =>
