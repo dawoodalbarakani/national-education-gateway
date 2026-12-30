@@ -19,6 +19,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl --fail --silent http://127.0.0.1:8080/health/live || exit 1
 COPY --from=build /app/publish .
 COPY --from=build /app/efbundle /app/efbundle
 COPY docker-entrypoint.sh /app/docker-entrypoint.sh

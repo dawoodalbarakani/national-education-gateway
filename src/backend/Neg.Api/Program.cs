@@ -297,18 +297,38 @@ app.MapFederationEndpoints();
 app.MapConnectorEndpoints();
 app.MapImportEndpoints();
 
-app.MapHealthChecks("/health", new HealthCheckOptions
+static Task WriteHealthResponse(HttpContext context, HealthReport report)
 {
-    Predicate = check => check.Tags.Contains("ready")
-});
-app.MapHealthChecks("/health/live", new HealthCheckOptions
+    context.Response.ContentType = "application/json";
+    return context.Response.WriteAsJsonAsync(new
+    {
+        status = report.Status.ToString().ToLowerInvariant(),
+        checks = report.Entries
+            .OrderBy(entry => entry.Key, StringComparer.Ordinal)
+            .Select(entry => new
+            {
+                name = entry.Key,
+                status = entry.Value.Status.ToString().ToLowerInvariant(),
+                durationMs = Math.Round(entry.Value.Duration.TotalMilliseconds, 2)
+            })
+    });
+}
+
+static HealthCheckOptions CreateHealthCheckOptions(string tag) => new()
 {
-    Predicate = check => check.Tags.Contains("live")
-});
-app.MapHealthChecks("/health/ready", new HealthCheckOptions
-{
-    Predicate = check => check.Tags.Contains("ready")
-});
+    Predicate = check => check.Tags.Contains(tag),
+    ResultStatusCodes =
+    {
+        [HealthStatus.Healthy] = StatusCodes.Status200OK,
+        [HealthStatus.Degraded] = StatusCodes.Status200OK,
+        [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable
+    },
+    ResponseWriter = WriteHealthResponse
+};
+
+app.MapHealthChecks("/health", CreateHealthCheckOptions("ready"));
+app.MapHealthChecks("/health/live", CreateHealthCheckOptions("live"));
+app.MapHealthChecks("/health/ready", CreateHealthCheckOptions("ready"));
 
 if (app.Environment.IsDevelopment())
 {
