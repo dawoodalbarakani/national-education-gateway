@@ -4,7 +4,7 @@ Ministry administration is authority-scoped and does not replace national regist
 
 - Every portal request resolves an active, date-valid, non-merged ministry before opening a transaction.
 - The API sets `neg.ministry_id` transaction-locally before reading `MinistryMemberships`; PostgreSQL FORCE ROW LEVEL SECURITY remains enabled.
-- Any active ministry member may read the ministry's membership and institution registry lists. Only an active `MinistryAdministrator` may update non-administrator memberships.
+- Only an active `MinistryAdministrator` may read the membership roster or update non-administrator memberships. Any active ministry member may read the ministry's institution registry list.
 - A ministry administrator may assign only `MinistryViewer` or `MinistryDataSteward`. Granting `MinistryAdministrator`, changing another administrator, or changing their own membership is rejected; national provisioning remains the trusted path for administrator grants.
 - Membership revocation is terminal. A suspended membership may be reactivated; pending membership transitions remain under national provisioning.
 - Membership changes run in a serializable transaction and emit a `RegistryAuditEvent` containing the actor, record, operation, previous/new role and status, reason, correlation identifier, and timestamp.
