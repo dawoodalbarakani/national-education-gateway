@@ -8,11 +8,11 @@ namespace Neg.Api.Identity;
 public static partial class SetupEndpoints
 {
     private const string AdministratorRole = "PlatformAdministrator";
-    private static readonly string[] AdministrativeRoles =
+    private static readonly string[] NormalizedAdministrativeRoles =
     [
-        "PlatformAdministrator",
-        "CountryAdministrator",
-        "InstitutionAdministrator"
+        "PLATFORMADMINISTRATOR",
+        "COUNTRYADMINISTRATOR",
+        "INSTITUTIONADMINISTRATOR"
     ];
 
     private static readonly Regex ValidUsername = UsernamePattern();
@@ -56,7 +56,7 @@ public static partial class SetupEndpoints
 
             await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
             await database.Database
-                .SqlQueryRaw<int>("SELECT 1 AS \\"Value\\" FROM pg_advisory_xact_lock(742019, 1)")
+                .SqlQueryRaw<int>("SELECT 1 AS \"Value\" FROM pg_advisory_xact_lock(742019, 1)")
                 .SingleAsync(cancellationToken);
 
             if (await HasAdministratorAsync(database, cancellationToken))
@@ -92,8 +92,8 @@ public static partial class SetupEndpoints
                 return Results.ValidationProblem(createResult.Errors
                     .GroupBy(error => error.Code)
                     .ToDictionary(
-                        group => group.Key,
-                        group => group.Select(error => error.Description).ToArray()));
+                        grouping => grouping.Key,
+                        grouping => grouping.Select(error => error.Description).ToArray()));
             }
 
             var assignResult = await users.AddToRoleAsync(administrator, AdministratorRole);
@@ -130,9 +130,7 @@ public static partial class SetupEndpoints
                 role => role.Id,
                 (userRole, role) => new { userRole.UserId, role.NormalizedName })
             .AnyAsync(
-                assignment => AdministrativeRoles
-                    .Select(role => role.ToUpperInvariant())
-                    .Contains(assignment.NormalizedName!),
+                assignment => NormalizedAdministrativeRoles.Contains(assignment.NormalizedName!),
                 cancellationToken);
 
     [GeneratedRegex("^[A-Za-z0-9._-]{3,64}$", RegexOptions.CultureInvariant)]
