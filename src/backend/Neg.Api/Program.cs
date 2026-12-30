@@ -284,6 +284,7 @@ app.MapOidcAuthenticationEndpoints();
 app.MapInstitutionMembershipEndpoints();
 app.MapCountryRegistryEndpoints();
 app.MapNationalDashboardEndpoints();
+app.MapInstitutionPortalEndpoints();
 app.MapNationalInstitutionSearchEndpoints();
 app.MapNationalInstitutionAuditEndpoints();
 app.MapNationalMinistryAuditEndpoints();
