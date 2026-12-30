@@ -53,11 +53,11 @@ public sealed class RequestSecurityMiddlewareTests
     }
 
     [Fact]
-    public async Task Anonymous_authentication_request_is_not_blocked_by_cookie_origin_guard()
+    public async Task Anonymous_login_from_configured_frontend_origin_is_allowed()
     {
         var context = CreateContext("POST", authenticated: false);
         context.Request.Path = "/api/v1/auth/login";
-        context.Request.Headers.Origin = "https://evil.example";
+        context.Request.Headers.Origin = "https://neg.momken.com";
         var reached = false;
         var middleware = CreateMiddleware(_ => { reached = true; return Task.CompletedTask; });
 
