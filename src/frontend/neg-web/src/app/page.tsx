@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { publicEnvironment } from "@/config/env";
+import Link from "next/link";
 
 type SetupStatus = { setupRequired: boolean };
 
@@ -33,6 +34,11 @@ export default async function HomePage() {
         <span className="status" role="status">
           {setupRequired === null ? "تعذر التحقق من حالة التهيئة حالياً" : "المنصة جاهزة"}
         </span>
+        <nav aria-label="بوابات المنصة" className="home-actions">
+          <Link className="home-link" href="/login">تسجيل الدخول</Link>
+          <Link className="home-link" href="/institution">مساحة المؤسسة</Link>
+          <Link className="home-link" href="/national-admin">الإدارة الوطنية</Link>
+        </nav>
       </section>
     </main>
   );
