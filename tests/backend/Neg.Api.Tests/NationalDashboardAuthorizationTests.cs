@@ -47,8 +47,10 @@ public sealed class NationalDashboardAuthorizationTests : IClassFixture<NegApiFa
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    [Fact]
-    public async Task Enabled_national_administrator_can_read_dashboard_summary()
+    [Theory]
+    [InlineData("PlatformAdministrator")]
+    [InlineData("CountryAdministrator")]
+    public async Task Enabled_national_administrator_can_read_dashboard_summary(string roleName)
     {
         const string password = "Correct-Horse-Battery-42!";
         var username = $"dashboard-admin-{Guid.NewGuid():N}";
@@ -57,7 +59,6 @@ public sealed class NationalDashboardAuthorizationTests : IClassFixture<NegApiFa
         {
             var users = scope.ServiceProvider.GetRequiredService<UserManager<NegUser>>();
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-            const string roleName = "PlatformAdministrator";
 
             if (!await roles.RoleExistsAsync(roleName))
                 Assert.True((await roles.CreateAsync(new IdentityRole<Guid>(roleName))).Succeeded);
