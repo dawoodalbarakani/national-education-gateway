@@ -90,6 +90,7 @@ public sealed class NegDbContext(
     public DbSet<AuthorizationDecisionAudit> AuthorizationDecisionAudits => Set<AuthorizationDecisionAudit>();
     public DbSet<CountryDeploymentProfile> CountryDeploymentProfiles => Set<CountryDeploymentProfile>();
     public DbSet<MinistryAuthority> MinistryAuthorities => Set<MinistryAuthority>();
+    public DbSet<MinistryMembership> MinistryMemberships => Set<MinistryMembership>();
     public DbSet<RegistryAuditEvent> RegistryAuditEvents => Set<RegistryAuditEvent>();
     public DbSet<AdministrativeUnitType> AdministrativeUnitTypes => Set<AdministrativeUnitType>();
     public DbSet<AdministrativeUnit> AdministrativeUnits => Set<AdministrativeUnit>();
@@ -263,6 +264,24 @@ public sealed class NegDbContext(
             entity.ToTable("MinistryAuthorities", table =>
                 table.HasCheckConstraint("CK_MinistryAuthorities_Validity",
                     "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\""));
+        });
+
+        builder.Entity<MinistryMembership>(entity =>
+        {
+            entity.HasKey(membership => membership.Id);
+            entity.Property(membership => membership.Role).IsRequired();
+            entity.Property(membership => membership.Status).IsRequired();
+            entity.Property(membership => membership.ValidFrom).IsRequired();
+            entity.Property(membership => membership.CreatedByUserId).IsRequired();
+            entity.Property(membership => membership.CreatedAt).IsRequired();
+            entity.Property(membership => membership.UpdatedAt).IsRequired();
+            entity.HasOne<NegUser>().WithMany().HasForeignKey(membership => membership.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<MinistryAuthority>().WithMany().HasForeignKey(membership => membership.MinistryAuthorityId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(membership => new { membership.UserId, membership.MinistryAuthorityId })
+                .IsUnique().HasFilter("\"Status\" <> 3");
+            entity.HasIndex(membership => new { membership.MinistryAuthorityId, membership.Status, membership.ExpiresAt });
+            entity.ToTable("MinistryMemberships", table => table.HasCheckConstraint(
+                "CK_MinistryMemberships_Validity", "\"ExpiresAt\" IS NULL OR \"ExpiresAt\" > \"ValidFrom\""));
         });
 
         builder.Entity<RegistryAuditEvent>(entity =>
