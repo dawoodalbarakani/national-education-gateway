@@ -123,15 +123,22 @@ public sealed class CountryDeploymentOptionsValidator(
         if (!keyRingPathIsIsolated)
             failures.Add("CountryDeployment:DataProtectionKeyRingPath must be an absolute, deployment-specific persistent volume path with country and deployment path segments.");
         if (!IsCountryEnvironmentReference(options.DataProtectionCertificatePathReference, countryCode, deploymentId))
-            failures.Add("CountryDeployment:DataProtectionCertificatePathReference must use this country's environment secret prefix.");
+            failures.Add("CountryDeployment:DataProtectionCertificatePathReference must use this country's deployment-specific environment secret prefix.");
         else
         {
             var certificatePath = secretResolver.Resolve(options.DataProtectionCertificatePathReference);
             if (string.IsNullOrWhiteSpace(certificatePath) || !Path.IsPathRooted(certificatePath))
                 failures.Add("CountryDeployment:DataProtectionCertificatePathReference must resolve to an absolute mounted PFX certificate path.");
+            else
+            {
+                var certificateFileName = Path.GetFileName(certificatePath).ToLowerInvariant();
+                if (!certificateFileName.Contains(countryCode.ToLowerInvariant(), StringComparison.Ordinal)
+                    || !certificateFileName.Contains(deploymentId, StringComparison.Ordinal))
+                    failures.Add("CountryDeployment:DataProtectionCertificatePathReference must resolve to a country-and-deployment-specific PFX file.");
+            }
         }
         if (!IsCountryEnvironmentReference(options.DataProtectionCertificatePasswordReference, countryCode, deploymentId))
-            failures.Add("CountryDeployment:DataProtectionCertificatePasswordReference must use this country's environment secret prefix.");
+            failures.Add("CountryDeployment:DataProtectionCertificatePasswordReference must use this country's deployment-specific environment secret prefix.");
         else if (string.IsNullOrWhiteSpace(secretResolver.Resolve(options.DataProtectionCertificatePasswordReference)))
             failures.Add("CountryDeployment:DataProtectionCertificatePasswordReference does not resolve to an injected certificate password.");
 
@@ -159,7 +166,7 @@ public sealed class CountryDeploymentOptionsValidator(
                 failures.Add($"Authentication:OidcProviders:{provider.Key}:ClientSecret must not contain inline secret material in country deployment mode.");
             if (!IsCountryEnvironmentReference(secretReference, countryCode, deploymentId))
             {
-                failures.Add($"Authentication:OidcProviders:{provider.Key}:ClientSecretReference must use this country's environment secret prefix; direct ClientSecret values are not allowed.");
+                failures.Add($"Authentication:OidcProviders:{provider.Key}:ClientSecretReference must use this country's deployment-specific environment secret prefix; direct ClientSecret values are not allowed.");
                 continue;
             }
             if (string.IsNullOrWhiteSpace(secretResolver.Resolve(secretReference)))
@@ -177,7 +184,7 @@ public sealed class CountryDeploymentOptionsValidator(
             ValidateHttpsOrigin(integration.Endpoint, $"CountryDeployment:Integrations:{name}:Endpoint", failures, allowPath: true);
             if (!IsCountryEnvironmentReference(integration.CredentialSecretReference, countryCode, deploymentId))
             {
-                failures.Add($"CountryDeployment:Integrations:{name}:CredentialSecretReference must use this country's environment secret prefix.");
+                failures.Add($"CountryDeployment:Integrations:{name}:CredentialSecretReference must use this country's deployment-specific environment secret prefix.");
                 continue;
             }
             if (string.IsNullOrWhiteSpace(secretResolver.Resolve(integration.CredentialSecretReference)))

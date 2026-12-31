@@ -88,10 +88,10 @@ public sealed partial class ConnectorService(
         if (actorId is null) return Failure<ConnectorDto>(401, "unauthenticated");
         if (!TenantMatches(actor, institutionId))
             return Failure<ConnectorDto>(404, "tenant_context_mismatch");
-        if (!ValidConfiguration(request))
-            return Failure<ConnectorDto>(400, "invalid_connector_configuration");
         if (!await IsAuthorizedAsync(actor, institutionId, connectorId, "manage", correlationId, cancellationToken))
             return Failure<ConnectorDto>(403, "connector_management_forbidden");
+        if (!ValidConfiguration(request))
+            return Failure<ConnectorDto>(400, "invalid_connector_configuration");
 
         var connector = await database.IntegrationConnectors
             .SingleOrDefaultAsync(item => item.Id == connectorId && item.InstitutionId == institutionId, cancellationToken);
