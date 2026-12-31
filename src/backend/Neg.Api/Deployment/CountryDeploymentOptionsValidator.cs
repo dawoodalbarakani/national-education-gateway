@@ -28,6 +28,18 @@ public sealed class CountryDeploymentOptionsValidator(
             failures.Add("CountryDeployment:DeploymentId must be a lowercase deployment slug.");
         if (!CountryCodePattern.IsMatch(countryCode))
             failures.Add("CountryDeployment:CountryCode must be an uppercase ISO alpha-2 code.");
+        else
+        {
+            try
+            {
+                if (!string.Equals(new RegionInfo(countryCode).TwoLetterISORegionName, countryCode, StringComparison.Ordinal))
+                    failures.Add("CountryDeployment:CountryCode must be a recognized ISO alpha-2 region code.");
+            }
+            catch (ArgumentException)
+            {
+                failures.Add("CountryDeployment:CountryCode must be a recognized ISO alpha-2 region code.");
+            }
+        }
         if (string.IsNullOrWhiteSpace(options.CountryName)
             || options.CountryName.Trim().Length > 160
             || !string.Equals(options.CountryName, options.CountryName.Trim(), StringComparison.Ordinal))
