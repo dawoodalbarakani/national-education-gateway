@@ -134,13 +134,13 @@ if PSQL_FAKE_RESULT="neg_ye_production_restore|neg_ye_production_restore|neg_ye_
   exit 1
 fi
 
-escaped="$(neg_backup_pgpass_escape 'pa:ss\\word')"
-[[ "$escaped" == 'pa\\:ss\\\\\\word' ]]
+escaped="$(neg_backup_pgpass_escape 'pa:ss\word')"
+[[ "$escaped" == 'pa\:ss\\word' ]]
 
-printf 'pa:ss\\word\n' > "$work/neg_ye_production_pgpass_test"
+printf 'pa:ss\word\n' > "$work/neg_ye_production_pgpass_test"
 neg_backup_setup_pgpass "$work/neg_ye_production_pgpass_test" "postgres.internal" "5432" "neg_ye_production" "neg_ye_production_backup"
 [[ "$(stat -c '%a' "$PGPASSFILE")" == "600" ]]
-[[ "$(cat "$PGPASSFILE")" == 'postgres.internal:5432:neg_ye_production:neg_ye_production_backup:pa\\:ss\\\\\\word' ]]
+[[ "$(cat "$PGPASSFILE")" == 'postgres.internal:5432:neg_ye_production:neg_ye_production_backup:pa\:ss\\word' ]]
 neg_backup_cleanup
 
 printf 'first-line\nsecond-line\n' > "$work/neg_ye_production_multiline_password"
