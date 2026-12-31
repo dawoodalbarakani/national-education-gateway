@@ -36,22 +36,7 @@ The API container has a Docker HEALTHCHECK against /health/live. Configure Cooli
 
 ## PostgreSQL backup and restore
 
-Use a trusted PostgreSQL client matching the server major version. Run backups from a host with network access to the target database; do not expose database ports publicly.
-
-Example custom-format backup:
-
-    pg_dump --format=custom --no-owner --no-acl --file=neg-$(date -u +%Y%m%dT%H%M%SZ).dump "$NEG_BACKUP_DATABASE_URL"
-
-Validate archive readability before transferring it to encrypted, access-controlled storage:
-
-    pg_restore --list neg-backup.dump >/dev/null
-
-Restore drills must target a disposable isolated database, never production:
-
-    createdb --maintenance-db "$NEG_RESTORE_ADMIN_URL" neg_restore_drill
-    pg_restore --exit-on-error --no-owner --no-acl --dbname="$NEG_RESTORE_DATABASE_URL" neg-backup.dump
-
-After a restore drill, verify EF migration state, required reference/configuration data, authentication, and tenant RLS behavior using non-production test identities. Record the backup timestamp, source deployment, restore duration, verification outcome, and any gaps. Define and approve country-specific RPO/RTO and retention before production launch; this repository does not prescribe unverified values.
+NEG uses a dedicated encrypted backup job, not an unencrypted local `pg_dump` file. The baseline recovery objectives are RPO ≤ 60 minutes and RTO ≤ 240 minutes for database restore/verification on a pre-provisioned recovery target per country deployment. The scheduled health check and restore drill enforce those database-level objectives; the country incident exercise must separately measure infrastructure provisioning and traffic-cutover time for end-to-end RTO. See [Backup and disaster recovery](./backup-and-disaster-recovery.md) for the deployment-scoped Restic repository, least-privilege backup/restore roles, Coolify schedules, retention, integrity checks, and evidence procedure. A release or migration must not proceed if the latest verified backup is stale or the latest restore drill has failed.
 
 ## Incident safeguards
 

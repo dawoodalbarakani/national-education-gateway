@@ -83,18 +83,42 @@ jobs:
       - name: Build
         run: pnpm build:web
 
+  backup_operations:
+    name: Backup and disaster-recovery checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate backup shell syntax
+        run: bash -n ops/backup/scripts/*.sh tests/backup/*.sh
+      - name: ShellCheck backup and recovery scripts
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+          shellcheck --external-sources ops/backup/scripts/*.sh tests/backup/*.sh
+      - name: Test country and deployment isolation contracts
+        run: bash tests/backup/backup-contract.sh
+      - name: Build isolated backup job image
+        run: docker build --file ops/backup/Dockerfile --tag neg-backup:ci ops/backup
+      - name: Validate scripts inside the backup image
+        run: docker run --rm --entrypoint bash neg-backup:ci -lc 'bash -n /usr/local/bin/neg-backup/*.sh'
+      - name: Exercise Restic streaming, tag isolation, and evidence readback
+        run: docker run --rm --volume "$PWD:/workspace:ro" --entrypoint bash neg-backup:ci -lc 'bash /workspace/tests/backup/restic-smoke.sh'
+
   quality-gate:
     name: Required quality gate
     if: always()
-    needs: [backend, frontend]
+    needs: [backend, frontend, backup_operations]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require backend and frontend checks to pass
+      - name: Require backend, frontend, and backup checks to pass
         env:
           BACKEND_RESULT: ${{ needs.backend.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
+          BACKUP_RESULT: ${{ needs.backup_operations.result }}
         run: |
-          printf "Backend: %s\nFrontend: %s\n" "$BACKEND_RESULT" "$FRONTEND_RESULT"
+          printf "Backend: %s\nFrontend: %s\nBackup/DR: %s\n" "$BACKEND_RESULT" "$FRONTEND_RESULT" "$BACKUP_RESULT"
           test "$BACKEND_RESULT" = "success"
           test "$FRONTEND_RESULT" = "success"
+          test "$BACKUP_RESULT" = "success"
