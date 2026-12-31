@@ -673,3 +673,12 @@
     grid-column: auto;
   }
 }
+
+
+.reportFilters { margin-top: 1rem; }
+.reportFilters label { display: grid; gap: .5rem; color: #405574; font-size: .85rem; font-weight: 700; }
+.reportFilters input { min-height: 2.8rem; padding: .65rem .8rem; border: 1px solid #cbd5e3; border-radius: .65rem; background: #fff; color: #17243a; font: inherit; }
+.reportFilters input:focus-visible, .reportButton:focus-visible { outline: 3px solid #648ac4; outline-offset: 2px; }
+.reportButton { min-height: 2.8rem; margin-top: 1rem; padding: .65rem 1.2rem; border: 0; border-radius: .65rem; background: #243d63; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.reportButton:disabled { opacity: .6; cursor: wait; }
+.reportError { margin: .8rem 0 0 !important; color: #a42c35 !important; }

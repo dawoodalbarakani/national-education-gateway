@@ -4,11 +4,13 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import styles from "./institution.module.css";
+import { InstitutionReports } from "./reports";
 
 type InstitutionSummary = {
   institution: { id: string; code: string; displayName: string; officialName: string; status: string };
   membership: { clearanceLevel: number; departmentId?: string | null; validFrom: string; expiresAt?: string | null };
   workforce: { activeMemberships: number };
+  canViewReports: boolean;
   generatedAt: string;
 };
 
@@ -78,6 +80,7 @@ export default function InstitutionPortalPage() {
           <p className={styles.notice}>تعرض هذه الصفحة بيانات تعريفية ومؤشرات عضوية فقط. تخضع بيانات المتعلمين والموظفين والعمليات لصلاحيات منفصلة وسياسات عزل على مستوى قاعدة البيانات.</p>
         </section>
       )}
+      {summary?.canViewReports && <InstitutionReports institutionId={summary.institution.id} />}
       <footer className={styles.footer}>بيانات المؤسسة تبقى ضمن نطاقها المؤسسي المستقل.</footer>
     </main>
   );

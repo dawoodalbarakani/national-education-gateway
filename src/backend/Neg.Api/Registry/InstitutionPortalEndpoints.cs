@@ -93,6 +93,7 @@ public static class InstitutionPortalEndpoints
                     membership.ExpiresAt
                 },
                 workforce = new { activeMemberships = activeMembershipCount },
+                canViewReports = principal.IsInRole("InstitutionAdministrator"),
                 generatedAt = DateTimeOffset.UtcNow
             });
         })

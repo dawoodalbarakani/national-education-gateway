@@ -138,6 +138,7 @@ public sealed class NegDbContext(
             entity.Property(membership => membership.RevokedByUserId);
             entity.HasIndex(membership => new { membership.UserId, membership.InstitutionId });
             entity.HasIndex(membership => new { membership.InstitutionId, membership.Status });
+            entity.HasIndex(membership => new { membership.InstitutionId, membership.CreatedAt });
             entity.HasOne<NegUser>()
                 .WithMany()
                 .HasForeignKey(membership => membership.UserId)
@@ -299,6 +300,7 @@ public sealed class NegDbContext(
             entity.Property(entry => entry.NewParentId);
             entity.HasIndex(entry => new { entry.RecordType, entry.RecordId, entry.OccurredAt });
             entity.HasIndex(entry => new { entry.ActorUserId, entry.OccurredAt });
+            entity.HasIndex(entry => entry.OccurredAt);
             entity.ToTable("RegistryAuditEvents");
         });
 
