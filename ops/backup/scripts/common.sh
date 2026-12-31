@@ -250,11 +250,13 @@ SQL
   IFS='|' read -r actual_database actual_user bypass_rls is_superuser can_create_role can_create_database can_replicate can_read_all_data no_dangerous_memberships no_table_writes no_sequence_writes no_schema_create no_database_create not_database_owner <<< "$identity"
   [[ "$actual_database" == "$NEG_BACKUP_DATABASE_NAME" ]] || neg_backup_fail "Connected backup database identity does not match the country deployment." || return
   [[ "$actual_user" == "$NEG_BACKUP_DATABASE_USER" ]] || neg_backup_fail "Connected backup role does not match the country deployment." || return
-  [[ "$bypass_rls" == "t" && "$is_superuser" == "f" && "$can_create_role" == "f" && "$can_create_database" == "f" \
-    && "$can_replicate" == "f" && "$can_read_all_data" == "t" && "$no_dangerous_memberships" == "t" \
-    && "$no_table_writes" == "t" && "$no_sequence_writes" == "t" && "$no_schema_create" == "t" \
-    && "$no_database_create" == "t" && "$not_database_owner" == "t" ]] \
-    || neg_backup_fail "Backup role must be read-only with pg_read_all_data and BYPASSRLS, not a database owner, and must have no elevated memberships or write/create privileges." || return
+  if [[ "$bypass_rls" != "t" || "$is_superuser" != "f" || "$can_create_role" != "f" || "$can_create_database" != "f" \
+    || "$can_replicate" != "f" || "$can_read_all_data" != "t" || "$no_dangerous_memberships" != "t" \
+    || "$no_table_writes" != "t" || "$no_sequence_writes" != "t" || "$no_schema_create" != "t" \
+    || "$no_database_create" != "t" || "$not_database_owner" != "t" ]]; then
+    neg_backup_fail "Backup role privilege audit failed (BYPASSRLS=$bypass_rls; SUPERUSER=$is_superuser; CREATEROLE=$can_create_role; CREATEDB=$can_create_database; REPLICATION=$can_replicate; PG_READ_ALL_DATA=$can_read_all_data; NO_ELEVATED_MEMBERSHIPS=$no_dangerous_memberships; NO_TABLE_WRITES=$no_table_writes; NO_SEQUENCE_WRITES=$no_sequence_writes; NO_SCHEMA_CREATE=$no_schema_create; NO_DATABASE_CREATE=$no_database_create; NOT_DATABASE_OWNER=$not_database_owner)."
+    return
+  fi
 }
 
 neg_backup_configure_restore_database() {
