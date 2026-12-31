@@ -250,10 +250,10 @@ SQL
   IFS='|' read -r actual_database actual_user bypass_rls is_superuser can_create_role can_create_database can_replicate can_read_all_data no_dangerous_memberships no_table_writes no_sequence_writes no_schema_create no_database_create not_database_owner <<< "$identity"
   [[ "$actual_database" == "$NEG_BACKUP_DATABASE_NAME" ]] || neg_backup_fail "Connected backup database identity does not match the country deployment." || return
   [[ "$actual_user" == "$NEG_BACKUP_DATABASE_USER" ]] || neg_backup_fail "Connected backup role does not match the country deployment." || return
-  if [[ "$bypass_rls" != "t" || "$is_superuser" != "f" || "$can_create_role" != "f" || "$can_create_database" != "f" \
-    || "$can_replicate" != "f" || "$can_read_all_data" != "t" || "$no_dangerous_memberships" != "t" \
-    || "$no_table_writes" != "t" || "$no_sequence_writes" != "t" || "$no_schema_create" != "t" \
-    || "$no_database_create" != "t" || "$not_database_owner" != "t" ]]; then
+  if [[ "$bypass_rls" != "true" || "$is_superuser" != "false" || "$can_create_role" != "false" || "$can_create_database" != "false" \
+    || "$can_replicate" != "false" || "$can_read_all_data" != "true" || "$no_dangerous_memberships" != "true" \
+    || "$no_table_writes" != "true" || "$no_sequence_writes" != "true" || "$no_schema_create" != "true" \
+    || "$no_database_create" != "true" || "$not_database_owner" != "true" ]]; then
     neg_backup_fail "Backup role privilege audit failed (BYPASSRLS=$bypass_rls; SUPERUSER=$is_superuser; CREATEROLE=$can_create_role; CREATEDB=$can_create_database; REPLICATION=$can_replicate; PG_READ_ALL_DATA=$can_read_all_data; NO_ELEVATED_MEMBERSHIPS=$no_dangerous_memberships; NO_TABLE_WRITES=$no_table_writes; NO_SEQUENCE_WRITES=$no_sequence_writes; NO_SCHEMA_CREATE=$no_schema_create; NO_DATABASE_CREATE=$no_database_create; NOT_DATABASE_OWNER=$not_database_owner)."
     return
   fi
@@ -277,7 +277,7 @@ neg_backup_assert_restore_database() {
   IFS='|' read -r actual_database actual_user database_owner is_superuser can_create_role can_create_database bypass_rls can_replicate <<< "$identity"
   [[ "$actual_database" == "$NEG_RESTORE_DATABASE_NAME" ]] || neg_backup_fail "Connected restore database identity does not match the country deployment." || return
   [[ "$actual_user" == "$NEG_RESTORE_DATABASE_USER" && "$database_owner" == "$actual_user" ]] || neg_backup_fail "Restore role must own only the dedicated country restore database." || return
-  [[ "$is_superuser" == "f" && "$can_create_role" == "f" && "$can_create_database" == "f" && "$bypass_rls" == "t" && "$can_replicate" == "f" ]] \
+  [[ "$is_superuser" == "false" && "$can_create_role" == "false" && "$can_create_database" == "false" && "$bypass_rls" == "true" && "$can_replicate" == "false" ]] \
     || neg_backup_fail "Restore role must have BYPASSRLS for complete pg_restore but must not be superuser, replication, or have role/database creation privileges." || return
 }
 
