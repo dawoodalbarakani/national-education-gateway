@@ -23,6 +23,7 @@ public sealed class ApiFoundationTests : IClassFixture<NegApiFactory>
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal("National Education Gateway", payload.RootElement.GetProperty("name").GetString());
         Assert.Equal("1.0", payload.RootElement.GetProperty("apiVersion").GetString());
+        Assert.Equal(JsonValueKind.Null, payload.RootElement.GetProperty("countryDeployment").ValueKind);
     }
 
     [Fact]

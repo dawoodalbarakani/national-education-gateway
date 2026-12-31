@@ -69,6 +69,10 @@ Unhandled exceptions are logged server-side and returned as RFC 7807 Problem Det
 
 Unmatched routes and other status-code-only responses are also emitted through the Problem Details service. Clients should use the `traceId` when reporting an unexpected response.
 
+## Country deployment profiles
+
+See [Country deployment profiles](../operations/country-deployment-profiles.md) for the opt-in per-country configuration contract, startup validation, secret-reference rules, Data Protection key-ring isolation, public system metadata, and readiness health check.
+
 ## Versioning and boundaries
 
 - Public application endpoints are grouped under `/api/v1`.
