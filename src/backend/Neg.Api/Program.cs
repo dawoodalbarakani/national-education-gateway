@@ -15,11 +15,13 @@ using Neg.Api.Registry;
 using Neg.Api.Federation;
 using Neg.Api.Connectors;
 using Neg.Api.Imports;
+using Neg.Api.Observability;
 using Neg.Api.Security;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddNegObservability();
 
 builder.Services
     .AddOptions<PlatformOptions>()
@@ -302,6 +304,7 @@ app.MapFederationPartnerEndpoints();
 app.MapFederationEndpoints();
 app.MapConnectorEndpoints();
 app.MapImportEndpoints();
+app.MapReportingEndpoints();
 
 static Task WriteHealthResponse(HttpContext context, HealthReport report)
 {

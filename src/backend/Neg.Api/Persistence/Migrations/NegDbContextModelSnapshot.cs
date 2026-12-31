@@ -129,6 +129,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.HasKey("Id");
             entity.HasAlternateKey("Id", "InstitutionId");
             entity.HasIndex("InstitutionId", "Status");
+            entity.HasIndex("InstitutionId", "CreatedAt");
             entity.HasIndex("UserId", "InstitutionId");
             entity.ToTable("InstitutionMemberships", table =>
             {
@@ -294,6 +295,7 @@ public sealed class NegDbContextModelSnapshot : ModelSnapshot
             entity.Property<RegistryStatus?>("NewStatus").HasColumnType("integer");
             entity.HasKey("Id");
             entity.HasIndex("ActorUserId", "OccurredAt");
+            entity.HasIndex("OccurredAt");
             entity.HasIndex("RecordType", "RecordId", "OccurredAt");
             entity.ToTable("RegistryAuditEvents");
         });
