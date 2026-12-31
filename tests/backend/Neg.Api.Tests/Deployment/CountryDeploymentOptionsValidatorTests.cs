@@ -71,6 +71,19 @@ public sealed class CountryDeploymentOptionsValidatorTests
     }
 
     [Fact]
+    public void Rejects_database_role_shared_with_another_country_or_deployment()
+    {
+        var values = CreateConfigurationValues();
+        var sharedRoleConnection = "Host=db.example.test;Port=5432;Database=neg_ye_production;Username=neg_shared_app;Password=test-only";
+        values["ConnectionStrings:NegDatabase"] = sharedRoleConnection;
+        values["NEG_YE_PRODUCTION_DATABASE_URL"] = sharedRoleConnection;
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+        var result = CreateValidator(configuration).Validate(Options.DefaultName, CreateValidOptions());
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Failures!, failure => failure.Contains("DatabaseUserIdentity", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Rejects_encryption_key_references_with_query_or_embedded_credentials()
     {
         var configuration = CreateConfiguration();
@@ -185,6 +198,7 @@ public sealed class CountryDeploymentOptionsValidatorTests
         DefaultCulture = "ar-YE",
         TimeZoneId = "Asia/Aden",
         DatabaseIdentity = "neg_ye_production",
+        DatabaseUserIdentity = "neg_ye_production_app",
         DatabaseSecretReference = "env://NEG_YE_PRODUCTION_DATABASE_URL",
         SecretNamespace = "neg/ye/production",
         EncryptionKeyReference = "vault://neg/ye/production/keys/data-protection",
@@ -205,8 +219,8 @@ public sealed class CountryDeploymentOptionsValidatorTests
 
     private static Dictionary<string, string?> CreateConfigurationValues() => new()
     {
-        ["ConnectionStrings:NegDatabase"] = "Host=db.example.test;Port=5432;Database=neg_ye_production;Username=neg_app;Password=test-only",
-        ["NEG_YE_PRODUCTION_DATABASE_URL"] = "Host=db.example.test;Port=5432;Database=neg_ye_production;Username=neg_app;Password=test-only",
+        ["ConnectionStrings:NegDatabase"] = "Host=db.example.test;Port=5432;Database=neg_ye_production;Username=neg_ye_production_app;Password=test-only",
+        ["NEG_YE_PRODUCTION_DATABASE_URL"] = "Host=db.example.test;Port=5432;Database=neg_ye_production;Username=neg_ye_production_app;Password=test-only",
         ["NEG_YE_PRODUCTION_DATA_PROTECTION_CERT_PATH"] = "/run/secrets/neg_ye_production_data_protection.pfx",
         ["NEG_YE_PRODUCTION_DATA_PROTECTION_CERT_PASSWORD"] = "test-only-password",
         ["NEG_YE_PRODUCTION_SIS_CLIENT_SECRET"] = "not-a-real-secret",

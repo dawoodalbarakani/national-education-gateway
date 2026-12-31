@@ -14,6 +14,7 @@ public sealed class CountryDeploymentOptions
     public string DefaultCulture { get; set; } = "ar";
     public string TimeZoneId { get; set; } = "UTC";
     public string DatabaseIdentity { get; set; } = string.Empty;
+    public string DatabaseUserIdentity { get; set; } = string.Empty;
     public string DatabaseSecretReference { get; set; } = string.Empty;
     public string SecretNamespace { get; set; } = string.Empty;
     public string EncryptionKeyReference { get; set; } = string.Empty;

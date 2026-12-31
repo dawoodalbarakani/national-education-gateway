@@ -60,18 +60,24 @@ public sealed class CountryDeploymentOptionsValidator(
         catch (TimeZoneNotFoundException) { failures.Add("CountryDeployment:TimeZoneId must be a supported IANA or platform time-zone identifier."); }
         catch (InvalidTimeZoneException) { failures.Add("CountryDeployment:TimeZoneId contains invalid time-zone data."); }
 
-        var expectedDatabaseIdentity = $"neg_{countryCode.ToLowerInvariant()}_{deploymentId.Replace('-', '_', StringComparison.Ordinal)}";
+        var databaseSuffix = $"{countryCode.ToLowerInvariant()}_{deploymentId.Replace('-', '_')}";
+        var expectedDatabaseIdentity = $"neg_{databaseSuffix}";
+        var expectedDatabaseUserIdentity = $"neg_{databaseSuffix}_app";
         if (string.IsNullOrWhiteSpace(options.DatabaseIdentity)
             || !DatabaseIdentityPattern.IsMatch(options.DatabaseIdentity)
             || !string.Equals(options.DatabaseIdentity, expectedDatabaseIdentity, StringComparison.Ordinal))
             failures.Add("CountryDeployment:DatabaseIdentity must be unique to this country and deployment ID.");
+        if (string.IsNullOrWhiteSpace(options.DatabaseUserIdentity)
+            || !DatabaseIdentityPattern.IsMatch(options.DatabaseUserIdentity)
+            || !string.Equals(options.DatabaseUserIdentity, expectedDatabaseUserIdentity, StringComparison.Ordinal))
+            failures.Add("CountryDeployment:DatabaseUserIdentity must be unique to this country and deployment ID.");
 
         var expectedSecretNamespace = $"neg/{countryCode.ToLowerInvariant()}/{deploymentId}";
         if (!string.Equals(secretNamespace, expectedSecretNamespace, StringComparison.Ordinal))
             failures.Add("CountryDeployment:SecretNamespace must be unique to this country and deployment.");
 
         if (!IsCountryEnvironmentReference(options.DatabaseSecretReference, countryCode, deploymentId))
-            failures.Add("CountryDeployment:DatabaseSecretReference must use this country's env://NEG_{COUNTRY}_ prefix.");
+            failures.Add("CountryDeployment:DatabaseSecretReference must use this country's deployment-specific env://NEG_{COUNTRY}_{DEPLOYMENT}_ prefix.");
         else
         {
             var referencedConnection = secretResolver.Resolve(options.DatabaseSecretReference);
@@ -84,9 +90,11 @@ public sealed class CountryDeploymentOptionsValidator(
             {
                 try
                 {
-                    var databaseName = new NpgsqlConnectionStringBuilder(runtimeConnection).Database;
-                    if (!string.Equals(databaseName, options.DatabaseIdentity, StringComparison.Ordinal))
+                    var databaseConnection = new NpgsqlConnectionStringBuilder(runtimeConnection);
+                    if (!string.Equals(databaseConnection.Database, options.DatabaseIdentity, StringComparison.Ordinal))
                         failures.Add("CountryDeployment:DatabaseIdentity must match the database name in NegDatabase.");
+                    if (!string.Equals(databaseConnection.Username, options.DatabaseUserIdentity, StringComparison.Ordinal))
+                        failures.Add("CountryDeployment:DatabaseUserIdentity must match the database role in NegDatabase.");
                 }
                 catch (ArgumentException)
                 {
@@ -198,7 +206,7 @@ public sealed class CountryDeploymentOptionsValidator(
     {
         if (string.IsNullOrWhiteSpace(reference) || !reference.StartsWith("env://", StringComparison.Ordinal)) return false;
         var key = reference["env://".Length..];
-        var deploymentPrefix = deploymentId.Replace('-', '_', StringComparison.Ordinal).ToUpperInvariant();
+        var deploymentPrefix = deploymentId.Replace('-', '_').ToUpperInvariant();
         return SecretEnvironmentKeyPattern.IsMatch(key)
             && key.StartsWith($"NEG_{countryCode}_{deploymentPrefix}_", StringComparison.Ordinal);
     }

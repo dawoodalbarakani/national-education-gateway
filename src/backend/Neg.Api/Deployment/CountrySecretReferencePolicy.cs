@@ -25,7 +25,7 @@ public static class CountrySecretReferencePolicy
 
         var pathSegments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
         var namespacePathMatches = ContainsSegments(pathSegments, namespaceSegments);
-        var namespaceSlug = string.Join('-', namespaceSegments);
+        var namespaceSlug = string.Join("-", namespaceSegments);
         var namespaceSlugMatches = pathSegments.Any(segment =>
             string.Equals(segment, namespaceSlug, StringComparison.OrdinalIgnoreCase)
             || segment.StartsWith(namespaceSlug + "-", StringComparison.OrdinalIgnoreCase));

@@ -18,6 +18,7 @@ The configuration is opt-in for backward compatibility. With `CountryDeployment:
 | `AllowedOrigins` | Explicit trusted browser origins | Must include `PublicOrigin`; merged with the security middleware allowlist |
 | `DefaultCulture` / `TimeZoneId` | Supported culture and time zone | Applied to the country deployment, not a global shared default |
 | `DatabaseIdentity` | `neg_{country}_{deployment}` and exact PostgreSQL database name | Separate database per country deployment |
+| `DatabaseUserIdentity` | `neg_{country}_{deployment}_app` and exact PostgreSQL role | Separate least-privilege database credential per country deployment |
 | `DatabaseSecretReference` | `env://NEG_{COUNTRY}_{DEPLOYMENT}_...` | Must resolve to the exact runtime `ConnectionStrings:NegDatabase` value |
 | `SecretNamespace` | `neg/{country}/{deploymentId}` | Separate namespace in the secret manager |
 | `EncryptionKeyReference` | `vault://{SecretNamespace}/keys/...` | Reference to a country-scoped KMS key; never key material |
@@ -46,6 +47,7 @@ The following values are placeholders, not production credentials. Replace the c
     "DefaultCulture": "ar-YE",
     "TimeZoneId": "Asia/Aden",
     "DatabaseIdentity": "neg_ye_production",
+    "DatabaseUserIdentity": "neg_ye_production_app",
     "DatabaseSecretReference": "env://NEG_YE_PRODUCTION_DATABASE_URL",
     "SecretNamespace": "neg/ye/production",
     "EncryptionKeyReference": "vault://neg/ye/production/keys/data-protection",
@@ -82,7 +84,7 @@ The database connection must be injected twice by reference to the same secret v
 - `NEG_YE_PRODUCTION_DATABASE_URL` — referenced by `DatabaseSecretReference` and validated against the runtime connection string.
 - `NEXT_PUBLIC_API_BASE_URL` — set on the frontend build to the exact same `ApiOrigin` for this country deployment.
 
-The database name in both values must exactly match `DatabaseIdentity` (`neg_{country}_{deployment}`). The deployment ID is part of the database, key-ring, storage, and secret namespaces so staging and production for the same country cannot reuse those resources. Use a country-specific database name and credentials. A shared PostgreSQL server may host isolated databases if operational policy permits, but no two country deployments may point to the same database.
+The database name in both values must exactly match `DatabaseIdentity` (`neg_{country}_{deployment}`), and the PostgreSQL username must match `DatabaseUserIdentity` (`neg_{country}_{deployment}_app`). The deployment ID is part of the database, key-ring, storage, and secret namespaces so staging and production for the same country cannot reuse those resources. Use a country-specific database name and credentials. A shared PostgreSQL server may host isolated databases if operational policy permits, but no two country deployments may point to the same database.
 
 ## Startup and runtime enforcement
 
