@@ -13,6 +13,15 @@ type CountryAuditEvent = {
   occurredAt: string;
 };
 
+type CountryRuntimeProfile = {
+  countryCode: string;
+  countryName: string;
+  publicOrigin: string;
+  apiOrigin: string;
+  defaultCulture: string;
+  timeZoneId: string;
+};
+
 type CountryProfile = {
   countryCode: string;
   countryName: string;
@@ -62,6 +71,7 @@ function dateLabel(value: string) {
 
 export default function CountryProfileWorkspace() {
   const [profile, setProfile] = useState<CountryProfile | null>(null);
+  const [runtimeProfile, setRuntimeProfile] = useState<CountryRuntimeProfile | null>(null);
   const [audit, setAudit] = useState<CountryAuditEvent[]>([]);
   const [auditError, setAuditError] = useState("");
   const [notConfigured, setNotConfigured] = useState(false);
@@ -74,6 +84,12 @@ export default function CountryProfileWorkspace() {
   async function load() {
     setLoading(true); setError("");
     try {
+      try {
+        const systemInfo = await request<{ countryDeployment: CountryRuntimeProfile | null }>("/api/v1/system/info");
+        setRuntimeProfile(systemInfo.countryDeployment);
+      } catch {
+        setRuntimeProfile(null);
+      }
       const result = await request<CountryProfile>("/api/v1/registry/country");
       setProfile(result); setNotConfigured(false);
       setForm({ countryCode: result.countryCode, countryName: result.countryName, timeZoneId: result.timeZoneId });
@@ -126,15 +142,27 @@ export default function CountryProfileWorkspace() {
       <header className={styles.header}>
         <div>
           <a className={styles.back} href="/national-admin">العودة إلى مركز الإدارة الوطنية</a>
-          <p className={styles.eyebrow}>NEG-021 · إعداد النشر الوطني</p>
-          <h1>ملف الدولة</h1>
-          <p className={styles.intro}>تعريف هوية النشر الوطني والمنطقة الزمنية الأساسية. هذا الإعداد مستقل لكل نشر وطني، ويُهيأ مرة واحدة من خلال صلاحية الإدارة الوطنية.</p>
+          <p className={styles.eyebrow}>NEG-026 · إعداد النشر الوطني</p>
+          <h1>ملف الدولة والنشر</h1>
+          <p className={styles.intro}>تعريف هوية الدولة وسياق النشر المعزول. تُدار النطاقات واللغة ومراجع التكامل والهوية والتشفير والبنية التحتية من إعدادات النشر ومخزن الأسرار، ولا تُعرض قيم الأسرار أو تُعدل من واجهة التطبيق.</p>
         </div>
         <button className={styles.secondary} type="button" onClick={() => void load()} disabled={loading || busy}>تحديث الحالة</button>
       </header>
 
       {error && <p className={styles.error} role="alert">{error}</p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
+
+      <section className={styles.panel} aria-labelledby="country-runtime-title">
+        <div className={styles.panelHeading}><div><p className={styles.eyebrow}>ملف البيئة المعزولة</p><h2 id="country-runtime-title">إعدادات النشر الفعلية</h2></div><span className={runtimeProfile ? styles.status : styles.pending}>{runtimeProfile ? "مفعّل" : "غير مفعّل"}</span></div>
+        {runtimeProfile ? <dl className={styles.details}>
+          <div><dt>الدولة</dt><dd><bdi>{runtimeProfile.countryCode}</bdi> · {runtimeProfile.countryName}</dd></div>
+          <div><dt>اللغة الافتراضية</dt><dd><bdi>{runtimeProfile.defaultCulture}</bdi></dd></div>
+          <div><dt>النطاق العام</dt><dd><bdi>{runtimeProfile.publicOrigin}</bdi></dd></div>
+          <div><dt>نطاق API</dt><dd><bdi>{runtimeProfile.apiOrigin}</bdi></dd></div>
+          <div><dt>المنطقة الزمنية</dt><dd><bdi>{runtimeProfile.timeZoneId}</bdi></dd></div>
+        </dl> : <p className={styles.muted}>لم يتم تفعيل CountryDeployment في إعدادات هذا النشر. تعمل المنصة حالياً بوضع التوافق أحادي النشر، ويمكن تفعيل ملف الدولة بعد تجهيز قاعدة بيانات ومخزن مفاتيح وأسرار مستقلين.</p>}
+        <p className={styles.hint}>مراجع الأسرار ومفاتيح التشفير لا تظهر في هذه الواجهة. تُحقن القيم الفعلية وقت التشغيل من مخزن الأسرار الخاص بهذا النشر.</p>
+      </section>
 
       {loading ? <section className={styles.panel}><p className={styles.muted}>جارٍ التحقق من إعداد الدولة...</p></section> : profile ? (
         <section className={styles.panel}>

@@ -64,13 +64,23 @@ public sealed class RequestSecurityMiddleware(RequestDelegate next, IConfigurati
 
         var originAuthority = origin.GetLeftPart(UriPartial.Authority);
         var configuredOrigins = configuration.GetSection("Security:AllowedOrigins").Get<string[]>() ?? [];
-        if (configuredOrigins.Length == 0)
+        var countryDeploymentEnabled = configuration.GetValue<bool>("CountryDeployment:Enabled");
+        var countryOrigins = countryDeploymentEnabled
+            ? configuration.GetSection("CountryDeployment:AllowedOrigins").Get<string[]>() ?? []
+            : [];
+        var countryPublicOrigin = countryDeploymentEnabled ? configuration["CountryDeployment:PublicOrigin"] : null;
+        var trustedOrigins = configuredOrigins.Concat(countryOrigins)
+            .Append(countryPublicOrigin)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (trustedOrigins.Length == 0)
         {
             var requestAuthority = $"{context.Request.Scheme}://{context.Request.Host}";
             return string.Equals(originAuthority, requestAuthority, StringComparison.OrdinalIgnoreCase);
         }
 
-        return configuredOrigins.Any(value =>
+        return trustedOrigins.Any(value =>
             Uri.TryCreate(value, UriKind.Absolute, out var allowed)
             && (allowed.Scheme == Uri.UriSchemeHttps || allowed.Scheme == Uri.UriSchemeHttp)
             && string.Equals(

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Neg.Api.Deployment;
 
 namespace Neg.Api.Identity;
 
@@ -15,7 +16,10 @@ public sealed class OidcProviderRegistry
     private static readonly Regex ValidName = new("^[a-z0-9][a-z0-9-]{0,31}$", RegexOptions.CultureInvariant);
     private readonly IReadOnlyDictionary<string, OidcProvider> _providers;
 
-    public OidcProviderRegistry(IConfiguration configuration)
+    public OidcProviderRegistry(
+        IConfiguration configuration,
+        ISecretReferenceResolver secretResolver,
+        bool requireSecretReferences)
     {
         var providers = new Dictionary<string, OidcProvider>(StringComparer.OrdinalIgnoreCase);
         foreach (var section in configuration.GetSection("Authentication:OidcProviders").GetChildren())
@@ -33,7 +37,12 @@ public sealed class OidcProviderRegistry
 
             var authority = section["Authority"];
             var clientId = section["ClientId"];
-            var clientSecret = section["ClientSecret"];
+            var clientSecretReference = section["ClientSecretReference"];
+            if (requireSecretReferences && string.IsNullOrWhiteSpace(clientSecretReference))
+                throw new InvalidOperationException($"OIDC provider '{name}' must use a country-scoped ClientSecretReference.");
+            var clientSecret = string.IsNullOrWhiteSpace(clientSecretReference)
+                ? section["ClientSecret"]
+                : secretResolver.Resolve(clientSecretReference);
             if (string.IsNullOrWhiteSpace(authority)
                 || !Uri.TryCreate(authority, UriKind.Absolute, out var authorityUri)
                 || authorityUri.Scheme != Uri.UriSchemeHttps)
@@ -43,7 +52,7 @@ public sealed class OidcProviderRegistry
 
             if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
             {
-                throw new InvalidOperationException($"OIDC provider '{name}' requires ClientId and ClientSecret.");
+                throw new InvalidOperationException($"OIDC provider '{name}' requires ClientId and a resolvable client-secret reference.");
             }
 
             var callbackPath = $"/signin-oidc/{name}";

@@ -39,6 +39,50 @@ public sealed class RequestSecurityMiddlewareTests
     }
 
     [Fact]
+    public async Task Country_deployment_frontend_origin_is_trusted_without_global_origin_configuration()
+    {
+        var context = CreateContext("POST", authenticated: true);
+        context.Request.Headers.Origin = "https://portal.country.example";
+        var reached = false;
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["CountryDeployment:Enabled"] = "true",
+                ["CountryDeployment:PublicOrigin"] = "https://portal.country.example",
+                ["CountryDeployment:AllowedOrigins:0"] = "https://portal.country.example"
+            })
+            .Build();
+        var middleware = new RequestSecurityMiddleware(_ => { reached = true; return Task.CompletedTask; }, configuration);
+
+        await middleware.InvokeAsync(context);
+
+        Assert.True(reached);
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Disabled_country_profile_does_not_expand_the_trusted_origin_list()
+    {
+        var context = CreateContext("POST", authenticated: true);
+        context.Request.Headers.Origin = "https://portal.country.example";
+        var reached = false;
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["CountryDeployment:Enabled"] = "false",
+                ["CountryDeployment:PublicOrigin"] = "https://portal.country.example",
+                ["CountryDeployment:AllowedOrigins:0"] = "https://portal.country.example"
+            })
+            .Build();
+        var middleware = new RequestSecurityMiddleware(_ => { reached = true; return Task.CompletedTask; }, configuration);
+
+        await middleware.InvokeAsync(context);
+
+        Assert.False(reached);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+    }
+
+    [Fact]
     public async Task Safe_read_request_is_not_rejected_for_cross_origin_origin_header()
     {
         var context = CreateContext("GET", authenticated: true);

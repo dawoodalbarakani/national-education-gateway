@@ -41,6 +41,9 @@ public sealed class HealthEndpointTests : IClassFixture<NegApiFactory>
         Assert.Contains(checks.EnumerateArray(), check =>
             check.GetProperty("name").GetString() == "database"
             && check.GetProperty("status").GetString() == "healthy");
+        Assert.Contains(checks.EnumerateArray(), check =>
+            check.GetProperty("name").GetString() == "country-deployment-profile"
+            && check.GetProperty("status").GetString() == "healthy");
 
         var serialized = payload.RootElement.GetRawText();
         Assert.DoesNotContain("connectionString", serialized, StringComparison.OrdinalIgnoreCase);

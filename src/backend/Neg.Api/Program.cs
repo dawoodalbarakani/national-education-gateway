@@ -16,11 +16,13 @@ using Neg.Api.Federation;
 using Neg.Api.Connectors;
 using Neg.Api.Imports;
 using Neg.Api.Observability;
+using Neg.Api.Deployment;
 using Neg.Api.Security;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddCountryDeployment();
 builder.AddNegObservability();
 
 builder.Services
@@ -73,7 +75,10 @@ builder.Services
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
     options.ValidationInterval = TimeSpan.Zero);
 
-var oidcProviders = new OidcProviderRegistry(builder.Configuration);
+var oidcProviders = new OidcProviderRegistry(
+    builder.Configuration,
+    new EnvironmentSecretReferenceResolver(),
+    builder.Configuration.GetValue<bool>($"{CountryDeploymentOptions.SectionName}:Enabled"));
 builder.Services.AddSingleton(oidcProviders);
 
 builder.Services
@@ -138,9 +143,13 @@ foreach (var provider in oidcProviders.Providers)
     });
 }
 
+var countryCookieProfile = builder.Configuration.GetSection(CountryDeploymentOptions.SectionName)
+    .Get<CountryDeploymentOptions>() ?? new CountryDeploymentOptions();
 builder.Services.ConfigureApplicationCookie(options =>
 {
-    options.Cookie.Name = "__Host-NEG.Auth";
+    options.Cookie.Name = countryCookieProfile.Enabled
+        ? $"__Host-NEG.{countryCookieProfile.CountryCode.ToLowerInvariant()}.{countryCookieProfile.DeploymentId}.Auth"
+        : "__Host-NEG.Auth";
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Lax;
@@ -230,6 +239,8 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+if (builder.Configuration.GetValue<bool>($"{CountryDeploymentOptions.SectionName}:Enabled"))
+    app.UseRequestLocalization();
 app.UseAuthentication();
 app.UseMiddleware<RequestSecurityMiddleware>();
 app.Use(async (context, next) =>
@@ -270,11 +281,27 @@ app.MapGet("/", (IOptions<PlatformOptions> options) => Results.Ok(new
 .WithName("GetServiceStatus")
 .WithTags("System");
 
-app.MapGet("/api/v1/system/info", (IOptions<PlatformOptions> options) => Results.Ok(new
+app.MapGet("/api/v1/system/info", (
+    IOptions<PlatformOptions> options,
+    IOptions<CountryDeploymentOptions> deploymentOptions) =>
 {
-    name = options.Value.DisplayName,
-    apiVersion = "1.0"
-}))
+    var deployment = deploymentOptions.Value;
+    return Results.Ok(new
+    {
+        name = options.Value.DisplayName,
+        apiVersion = "1.0",
+        countryDeployment = deployment.Enabled ? new
+        {
+            countryCode = deployment.CountryCode,
+            countryName = deployment.CountryName,
+            publicOrigin = deployment.PublicOrigin,
+            apiOrigin = deployment.ApiOrigin,
+            defaultCulture = deployment.DefaultCulture,
+            supportedCultures = deployment.SupportedCultures is { Length: > 0 } ? deployment.SupportedCultures : new[] { deployment.DefaultCulture },
+            timeZoneId = deployment.TimeZoneId
+        } : null
+    });
+})
 .WithName("GetSystemInfo")
 .WithTags("System")
 .WithSummary("Returns public platform and API metadata.");

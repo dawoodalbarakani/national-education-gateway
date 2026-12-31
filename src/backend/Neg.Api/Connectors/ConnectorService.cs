@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Neg.Api.Authorization;
 using Neg.Api.Persistence;
+using Neg.Api.Deployment;
+using Microsoft.Extensions.Options;
 
 namespace Neg.Api.Connectors;
 
@@ -13,14 +15,12 @@ public sealed partial class ConnectorService(
     NegDbContext database,
     IInstitutionAuthorizationService authorizationService,
     IHttpContextAccessor httpContextAccessor,
-    IInstitutionTenantContext tenantContext) : IConnectorService
+    IInstitutionTenantContext tenantContext,
+    IOptions<CountryDeploymentOptions> countryDeploymentOptions) : IConnectorService
 {
     private const string CurrentContractVersion = "1.0";
     private const int MaximumConfigurationBytes = 65_536;
     private const int HealthFreshnessMinutes = 15;
-    private static readonly HashSet<string> SecretReferenceSchemes =
-        ["vault", "aws-secretsmanager", "azure-keyvault", "gcp-secretmanager"];
-
     public async Task<ConnectorOperationResult<ConnectorDto>> CreateAsync(
         ClaimsPrincipal actor,
         Guid institutionId,
@@ -88,10 +88,10 @@ public sealed partial class ConnectorService(
         if (actorId is null) return Failure<ConnectorDto>(401, "unauthenticated");
         if (!TenantMatches(actor, institutionId))
             return Failure<ConnectorDto>(404, "tenant_context_mismatch");
-        if (!ValidConfiguration(request))
-            return Failure<ConnectorDto>(400, "invalid_connector_configuration");
         if (!await IsAuthorizedAsync(actor, institutionId, connectorId, "manage", correlationId, cancellationToken))
             return Failure<ConnectorDto>(403, "connector_management_forbidden");
+        if (!ValidConfiguration(request))
+            return Failure<ConnectorDto>(400, "invalid_connector_configuration");
 
         var connector = await database.IntegrationConnectors
             .SingleOrDefaultAsync(item => item.Id == connectorId && item.InstitutionId == institutionId, cancellationToken);
@@ -419,11 +419,11 @@ public sealed partial class ConnectorService(
         && request.ContractVersion == CurrentContractVersion
         && ProviderVersionRegex().IsMatch(request.ProviderVersion?.Trim() ?? string.Empty);
 
-    private static bool ValidConfiguration(ConfigureConnectorRequest request) =>
+    private bool ValidConfiguration(ConfigureConnectorRequest request) =>
         request.Configuration.ValueKind == JsonValueKind.Object
         && Encoding.UTF8.GetByteCount(request.Configuration.GetRawText()) <= MaximumConfigurationBytes
         && HasSafeConfiguration(request.Configuration)
-        && ValidCredentialsReference(request.CredentialsReference)
+        && CountrySecretReferencePolicy.IsAllowed(request.CredentialsReference, countryDeploymentOptions.Value)
         && !string.IsNullOrWhiteSpace(request.Reason)
         && request.Reason.Trim().Length <= 256
         && !CredentialLiteralRegex().IsMatch(request.Reason);
@@ -452,20 +452,6 @@ public sealed partial class ConnectorService(
             if (Uri.TryCreate(value, UriKind.Absolute, out var uri)
                 && !string.IsNullOrEmpty(uri.UserInfo)) return false;
         }
-        return true;
-    }
-
-    private static bool ValidCredentialsReference(string? reference)
-    {
-        if (string.IsNullOrWhiteSpace(reference)
-            || !Uri.TryCreate(reference.Trim(), UriKind.Absolute, out var uri)
-            || !SecretReferenceSchemes.Contains(uri.Scheme)
-            || string.IsNullOrWhiteSpace(uri.Host)
-            || uri.AbsolutePath.Length <= 1
-            || !string.IsNullOrEmpty(uri.UserInfo)
-            || !string.IsNullOrEmpty(uri.Query)
-            || !string.IsNullOrEmpty(uri.Fragment))
-            return false;
         return true;
     }
 
