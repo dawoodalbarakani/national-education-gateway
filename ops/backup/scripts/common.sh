@@ -287,7 +287,7 @@ neg_backup_latest_verified_database_snapshot() {
   local country_lower="${NEG_BACKUP_COUNTRY_CODE,,}"
   local deployment_db="${NEG_BACKUP_DEPLOYMENT_ID//-/_}"
   local expected_database_identity="neg_${country_lower}_${deployment_db}"
-  local evidence_snapshots evidence_snapshot_id evidence_json evidence_status evidence_country evidence_deployment evidence_database archive_verified snapshot_id database_snapshots snapshot_time snapshot_epoch
+  local evidence_snapshots evidence_snapshot_id evidence_json evidence_status evidence_country evidence_deployment evidence_database archive_verified source_hash readback_hash snapshot_id database_snapshots snapshot_time snapshot_epoch
 
   evidence_snapshots="$(restic snapshots --json --tag "$country_tag,$deployment_tag,kind:backup-evidence")" \
     || { neg_backup_fail "Unable to list backup evidence snapshots."; return 1; }
@@ -305,11 +305,16 @@ neg_backup_latest_verified_database_snapshot() {
     || { neg_backup_fail "Backup evidence is missing its database identity."; return 1; }
   archive_verified="$(jq -r '.archiveReadbackVerified' <<< "$evidence_json")" \
     || { neg_backup_fail "Backup evidence is missing its archive readback result."; return 1; }
+  source_hash="$(jq -er '.sourceArchiveSha256' <<< "$evidence_json")" \
+    || { neg_backup_fail "Backup evidence is missing the source archive digest."; return 1; }
+  readback_hash="$(jq -er '.readbackArchiveSha256' <<< "$evidence_json")" \
+    || { neg_backup_fail "Backup evidence is missing the readback archive digest."; return 1; }
 
   [[ "$evidence_status" == "verified" && "$evidence_country" == "$NEG_BACKUP_COUNTRY_CODE" \
     && "$evidence_deployment" == "$NEG_BACKUP_DEPLOYMENT_ID" \
-    && "$evidence_database" == "$expected_database_identity" && "$archive_verified" == "true" ]] \
-    || { neg_backup_fail "Latest backup evidence does not verify this country's database snapshot."; return 1; }
+    && "$evidence_database" == "$expected_database_identity" && "$archive_verified" == "true" \
+    && "$source_hash" =~ ^[a-f0-9]{64}$ && "$readback_hash" == "$source_hash" ]] \
+    || { neg_backup_fail "Latest backup evidence does not verify this country's database snapshot and full archive readback digest."; return 1; }
   snapshot_id="$(jq -er '.snapshotId' <<< "$evidence_json")" \
     || { neg_backup_fail "Backup evidence does not identify a database snapshot."; return 1; }
 

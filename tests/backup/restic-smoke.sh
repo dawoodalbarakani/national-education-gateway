@@ -6,7 +6,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/ops/backup/scripts/common.sh"
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+source_fifo="$work/source-archive.fifo"
+source_hash_file="$work/source.sha256"
+hash_pid=""
+cleanup() {
+  if [[ -n "$hash_pid" ]]; then kill "$hash_pid" >/dev/null 2>&1 || true; wait "$hash_pid" >/dev/null 2>&1 || true; fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
 export RESTIC_REPOSITORY="$work/repository"
 export RESTIC_PASSWORD_FILE="$work/neg_ye_production_restic_password"
 export NEG_BACKUP_COUNTRY_CODE="YE"
@@ -15,15 +22,23 @@ printf 'restic-smoke-key\n' > "$RESTIC_PASSWORD_FILE"
 
 restic init >/dev/null
 
-backup_json="$(printf 'neg-backup-stream-smoke\n' | restic backup --json --quiet \
+mkfifo "$source_fifo"
+sha256sum < "$source_fifo" > "$source_hash_file" &
+hash_pid=$!
+backup_json="$(printf 'neg-backup-stream-smoke\n' | tee "$source_fifo" | restic backup --json --quiet \
   --group-by host,tags,paths --stdin --stdin-filename database.dump \
   --host neg-ye-production \
   --tag country:YE --tag deployment:production --tag kind:database --tag database:neg_ye_production)"
+wait "$hash_pid"
+hash_pid=""
 snapshot_id="$(jq -er 'select(.message_type == "summary") | .snapshot_id' <<< "$backup_json" | tail -n 1)"
 [[ -n "$snapshot_id" ]]
+source_hash="$(awk '{print $1}' "$source_hash_file")"
+readback_hash="$(restic dump "$snapshot_id" database.dump | sha256sum | awk '{print $1}')"
+[[ "$source_hash" == "$readback_hash" ]]
 [[ "$(restic dump "$snapshot_id" database.dump)" == "neg-backup-stream-smoke" ]]
 
-printf '{"status":"verified","countryCode":"YE","deploymentId":"production","databaseIdentity":"neg_ye_production","snapshotId":"%s","archiveReadbackVerified":true}\n' "$snapshot_id" \
+printf '{"status":"verified","countryCode":"YE","deploymentId":"production","databaseIdentity":"neg_ye_production","snapshotId":"%s","sourceArchiveSha256":"%s","readbackArchiveSha256":"%s","archiveReadbackVerified":true}\n' "$snapshot_id" "$source_hash" "$readback_hash" \
   | restic backup --quiet --group-by host,tags,paths --stdin --stdin-filename backup-evidence.json \
       --host neg-ye-production --tag country:YE --tag deployment:production --tag kind:backup-evidence >/dev/null
 
