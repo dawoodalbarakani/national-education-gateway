@@ -12,6 +12,7 @@ public sealed class CountryDeploymentOptions
     public string ApiOrigin { get; set; } = string.Empty;
     public string[] AllowedOrigins { get; set; } = [];
     public string DefaultCulture { get; set; } = "ar";
+    public string[] SupportedCultures { get; set; } = [];
     public string TimeZoneId { get; set; } = "UTC";
     public string DatabaseIdentity { get; set; } = string.Empty;
     public string DatabaseUserIdentity { get; set; } = string.Empty;

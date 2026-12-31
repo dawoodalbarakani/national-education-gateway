@@ -239,6 +239,8 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+if (builder.Configuration.GetValue<bool>($"{CountryDeploymentOptions.SectionName}:Enabled"))
+    app.UseRequestLocalization();
 app.UseAuthentication();
 app.UseMiddleware<RequestSecurityMiddleware>();
 app.Use(async (context, next) =>
@@ -295,6 +297,7 @@ app.MapGet("/api/v1/system/info", (
             publicOrigin = deployment.PublicOrigin,
             apiOrigin = deployment.ApiOrigin,
             defaultCulture = deployment.DefaultCulture,
+            supportedCultures = deployment.SupportedCultures is { Length: > 0 } ? deployment.SupportedCultures : new[] { deployment.DefaultCulture },
             timeZoneId = deployment.TimeZoneId
         } : null
     });

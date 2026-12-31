@@ -16,7 +16,7 @@ The configuration is opt-in for backward compatibility. With `CountryDeployment:
 | `CountryCode` / `CountryName` | ISO alpha-2 code and display name | Must match the database country profile |
 | `PublicOrigin` / `ApiOrigin` | HTTPS origins | Country-specific domains |
 | `AllowedOrigins` | Explicit trusted browser origins | Must include `PublicOrigin`; merged with the security middleware allowlist |
-| `DefaultCulture` / `TimeZoneId` | Supported culture and time zone | Applied to the country deployment, not a global shared default |
+| `DefaultCulture` / `SupportedCultures` / `TimeZoneId` | Supported cultures and time zone | Request localization is applied per country deployment, not a global shared default |
 | `DatabaseIdentity` | `neg_{country}_{deployment}` and exact PostgreSQL database name | Separate database per country deployment |
 | `DatabaseUserIdentity` | `neg_{country}_{deployment}_app` and exact PostgreSQL role | Separate least-privilege database credential per country deployment |
 | `DatabaseSecretReference` | `env://NEG_{COUNTRY}_{DEPLOYMENT}_...` | Must resolve to the exact runtime `ConnectionStrings:NegDatabase` value |
@@ -45,6 +45,7 @@ The following values are placeholders, not production credentials. Replace the c
     "ApiOrigin": "https://api.example.test",
     "AllowedOrigins": ["https://portal.example.test"],
     "DefaultCulture": "ar-YE",
+    "SupportedCultures": ["ar-YE", "en"],
     "TimeZoneId": "Asia/Aden",
     "DatabaseIdentity": "neg_ye_production",
     "DatabaseUserIdentity": "neg_ye_production_app",
@@ -88,7 +89,7 @@ The database name in both values must exactly match `DatabaseIdentity` (`neg_{co
 
 ## Startup and runtime enforcement
 
-1. `CountryDeploymentOptionsValidator` validates HTTPS origins, culture/time zone identifiers, country-specific database naming, matching database secret references, secret namespaces, key-ring paths, OIDC references, integration endpoints, and storage metadata at startup.
+1. `CountryDeploymentOptionsValidator` validates HTTPS origins, culture/time zone identifiers, country-specific request localization, country-specific database naming, matching database secret references, secret namespaces, key-ring paths, OIDC references, integration endpoints, and storage metadata at startup.
 2. OIDC client secrets are resolved only from the configured country-scoped reference in enforced mode. Inline `ClientSecret` values are rejected.
 3. Data Protection uses `SetApplicationName("neg:{CountryCode}:{DeploymentId}")`, a deployment-specific persistent key-ring volume, and the mounted PFX certificate. The authentication cookie name is also scoped by country and deployment ID. This prevents cookie/key-ring compatibility across countries and environments.
 4. The request-origin security middleware trusts the country deployment's configured origins in addition to any legacy global allowlist.

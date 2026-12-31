@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -26,6 +28,17 @@ public static class CountryDeploymentRegistration
             .Validate(Options.DefaultName, deployment);
         if (validation.Failed)
             throw new OptionsValidationException(Options.DefaultName, typeof(CountryDeploymentOptions), validation.Failures ?? []);
+
+        var configuredCultures = deployment.SupportedCultures ?? [];
+        var cultureNames = configuredCultures.Length == 0 ? [deployment.DefaultCulture] : configuredCultures;
+        var cultures = cultureNames.Select(CultureInfo.GetCultureInfo).ToList();
+        builder.Services.Configure<RequestLocalizationOptions>(options =>
+        {
+            options.DefaultRequestCulture = new RequestCulture(deployment.DefaultCulture);
+            options.SupportedCultures = cultures;
+            options.SupportedUICultures = cultures;
+            options.ApplyCurrentCultureToResponseHeaders = true;
+        });
 
         var certificatePath = secretResolver.Resolve(deployment.DataProtectionCertificatePathReference);
         var certificatePassword = secretResolver.Resolve(deployment.DataProtectionCertificatePasswordReference);

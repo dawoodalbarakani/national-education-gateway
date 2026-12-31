@@ -36,6 +36,17 @@ public sealed class CountryDeploymentOptionsValidatorTests
     }
 
     [Fact]
+    public void Supported_cultures_must_be_valid_and_include_the_default_culture()
+    {
+        var configuration = CreateConfiguration();
+        var options = CreateValidOptions();
+        options.SupportedCultures = ["en", "not-a-culture"];
+        var result = CreateValidator(configuration).Validate(Options.DefaultName, options);
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Failures!, failure => failure.Contains("SupportedCultures", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Rejects_database_secret_reference_from_another_country()
     {
         var configuration = CreateConfiguration();
@@ -196,6 +207,7 @@ public sealed class CountryDeploymentOptionsValidatorTests
         ApiOrigin = "https://api.example.test",
         AllowedOrigins = ["https://portal.example.test"],
         DefaultCulture = "ar-YE",
+        SupportedCultures = ["ar-YE", "en"],
         TimeZoneId = "Asia/Aden",
         DatabaseIdentity = "neg_ye_production",
         DatabaseUserIdentity = "neg_ye_production_app",

@@ -64,6 +64,15 @@ public sealed class CountryDeploymentOptionsValidator(
             _ = CultureInfo.GetCultureInfo(options.DefaultCulture);
         }
         catch (CultureNotFoundException) { failures.Add("CountryDeployment:DefaultCulture must be a supported culture name."); }
+        var supportedCultures = options.SupportedCultures ?? [];
+        foreach (var supportedCulture in supportedCultures)
+        {
+            try { _ = CultureInfo.GetCultureInfo(supportedCulture); }
+            catch (CultureNotFoundException) { failures.Add("CountryDeployment:SupportedCultures contains an unsupported culture name."); }
+        }
+        if (supportedCultures.Length > 0
+            && !supportedCultures.Contains(options.DefaultCulture, StringComparer.OrdinalIgnoreCase))
+            failures.Add("CountryDeployment:SupportedCultures must include DefaultCulture.");
         try
         {
             if (string.IsNullOrWhiteSpace(options.TimeZoneId)) throw new TimeZoneNotFoundException();
