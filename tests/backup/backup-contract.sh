@@ -87,19 +87,43 @@ STUB
 chmod +x "$work/bin/psql"
 PATH="$work/bin:$PATH"
 export PATH
-PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|f|t"
+PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|f|t|t|t|t|t|t|t"
 export PSQL_FAKE_RESULT
 neg_backup_assert_source_database
-if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|t|f|f|f|t" neg_backup_assert_source_database 2>/dev/null; then
+if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|t|f|f|f|t|t|t|t|t|t|t" neg_backup_assert_source_database 2>/dev/null; then
   echo "Expected a superuser backup role to be rejected." >&2
   exit 1
 fi
-if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|f|f" neg_backup_assert_source_database 2>/dev/null; then
+if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|f|f|t|t|t|t|t|t|t" neg_backup_assert_source_database 2>/dev/null; then
   echo "Expected a backup role without pg_read_all_data membership to be rejected." >&2
   exit 1
 fi
-if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|t|t" neg_backup_assert_source_database 2>/dev/null; then
+if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|t|t|t|t|t|t|t|t" neg_backup_assert_source_database 2>/dev/null; then
   echo "Expected a replication-capable backup role to be rejected." >&2
+  exit 1
+fi
+if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|f|t|f|t|t|t|t|t" neg_backup_assert_source_database 2>/dev/null; then
+  echo "Expected elevated predefined-role membership to be rejected." >&2
+  exit 1
+fi
+if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|f|t|t|f|t|t|t|t" neg_backup_assert_source_database 2>/dev/null; then
+  echo "Expected direct table write privileges to be rejected." >&2
+  exit 1
+fi
+if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|f|t|t|t|f|t|t|t|t" neg_backup_assert_source_database 2>/dev/null; then
+  echo "Expected sequence write privileges to be rejected." >&2
+  exit 1
+fi
+if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|f|t|t|t|t|f|t|t|t" neg_backup_assert_source_database 2>/dev/null; then
+  echo "Expected schema creation privileges to be rejected." >&2
+  exit 1
+fi
+if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|f|t|t|t|t|t|f|t" neg_backup_assert_source_database 2>/dev/null; then
+  echo "Expected database CREATE privileges to be rejected." >&2
+  exit 1
+fi
+if PSQL_FAKE_RESULT="neg_ye_production|neg_ye_production_backup|t|f|f|f|f|t|t|t|t|t|t|f" neg_backup_assert_source_database 2>/dev/null; then
+  echo "Expected database ownership to be rejected for the backup role." >&2
   exit 1
 fi
 PSQL_FAKE_RESULT="neg_ye_production_restore|neg_ye_production_restore|neg_ye_production_restore|f|f|f|t|f"

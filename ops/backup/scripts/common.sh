@@ -198,15 +198,63 @@ neg_backup_configure_source_database() {
 }
 
 neg_backup_assert_source_database() {
-  local identity
-  identity="$(psql -XAt -F '|' -v ON_ERROR_STOP=1 -c \
-    "SELECT current_database(), current_user, rolbypassrls::text, rolsuper::text, rolcreaterole::text, rolcreatedb::text, rolreplication::text, pg_has_role(current_user, 'pg_read_all_data', 'member')::text FROM pg_roles WHERE rolname = current_user;")"
-  local actual_database actual_user bypass_rls is_superuser can_create_role can_create_database can_replicate can_read_all_data
-  IFS='|' read -r actual_database actual_user bypass_rls is_superuser can_create_role can_create_database can_replicate can_read_all_data <<< "$identity"
+  local query identity
+  query="$(cat <<'SQL'
+SELECT
+  current_database(),
+  current_user,
+  r.rolbypassrls::text,
+  r.rolsuper::text,
+  r.rolcreaterole::text,
+  r.rolcreatedb::text,
+  r.rolreplication::text,
+  pg_has_role(current_user, 'pg_read_all_data', 'USAGE')::text,
+  (NOT pg_has_role(current_user, 'pg_write_all_data', 'member')
+    AND NOT pg_has_role(current_user, 'pg_read_server_files', 'member')
+    AND NOT pg_has_role(current_user, 'pg_write_server_files', 'member')
+    AND NOT pg_has_role(current_user, 'pg_execute_server_program', 'member'))::text,
+  (NOT EXISTS (
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+      AND (has_table_privilege(current_user, c.oid, 'INSERT')
+        OR has_table_privilege(current_user, c.oid, 'UPDATE')
+        OR has_table_privilege(current_user, c.oid, 'DELETE')
+        OR has_table_privilege(current_user, c.oid, 'TRUNCATE')
+        OR has_table_privilege(current_user, c.oid, 'REFERENCES')
+        OR has_table_privilege(current_user, c.oid, 'TRIGGER'))))::text,
+  (NOT EXISTS (
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND c.relkind = 'S'
+      AND has_sequence_privilege(current_user, c.oid, 'UPDATE')))::text,
+  (NOT EXISTS (
+    SELECT 1
+    FROM pg_namespace n
+    WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND has_schema_privilege(current_user, n.oid, 'CREATE')))::text,
+  (NOT has_database_privilege(current_user, current_database(), 'CREATE'))::text,
+  (pg_get_userbyid(d.datdba) <> current_user)::text
+FROM pg_roles r
+CROSS JOIN pg_database d
+WHERE r.rolname = current_user
+  AND d.datname = current_database();
+SQL
+)"
+  identity="$(psql -XAt -F '|' -v ON_ERROR_STOP=1 -c "$query")"
+  local actual_database actual_user bypass_rls is_superuser can_create_role can_create_database can_replicate can_read_all_data no_dangerous_memberships no_table_writes no_sequence_writes no_schema_create no_database_create not_database_owner
+  IFS='|' read -r actual_database actual_user bypass_rls is_superuser can_create_role can_create_database can_replicate can_read_all_data no_dangerous_memberships no_table_writes no_sequence_writes no_schema_create no_database_create not_database_owner <<< "$identity"
   [[ "$actual_database" == "$NEG_BACKUP_DATABASE_NAME" ]] || neg_backup_fail "Connected backup database identity does not match the country deployment." || return
   [[ "$actual_user" == "$NEG_BACKUP_DATABASE_USER" ]] || neg_backup_fail "Connected backup role does not match the country deployment." || return
-  [[ "$bypass_rls" == "t" && "$is_superuser" == "f" && "$can_create_role" == "f" && "$can_create_database" == "f" && "$can_replicate" == "f" && "$can_read_all_data" == "t" ]] \
-    || neg_backup_fail "Backup role must have BYPASSRLS and pg_read_all_data, but must not be superuser, replication, or have role/database creation privileges." || return
+  [[ "$bypass_rls" == "t" && "$is_superuser" == "f" && "$can_create_role" == "f" && "$can_create_database" == "f" \
+    && "$can_replicate" == "f" && "$can_read_all_data" == "t" && "$no_dangerous_memberships" == "t" \
+    && "$no_table_writes" == "t" && "$no_sequence_writes" == "t" && "$no_schema_create" == "t" \
+    && "$no_database_create" == "t" && "$not_database_owner" == "t" ]] \
+    || neg_backup_fail "Backup role must be read-only with pg_read_all_data and BYPASSRLS, not a database owner, and must have no elevated memberships or write/create privileges." || return
 }
 
 neg_backup_configure_restore_database() {
