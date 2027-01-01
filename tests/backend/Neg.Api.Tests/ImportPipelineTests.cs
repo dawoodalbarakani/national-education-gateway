@@ -166,6 +166,12 @@ public sealed class ImportPipelineTests : IClassFixture<NegApiFactory>
             "import-idempotency-0010",
             [Row("INST-010", """{"externalReference":"INST-010","code":"SCH-010","name":"School","status":"active"}""")]);
         Assert.Equal(400, (await service.CreateBatchAsync(actor, seed.InstitutionId, invalidSchema, "neg020-schema")).StatusCode);
+        await using (var auditScope = _factory.Services.CreateAsyncScope())
+        {
+            var auditDatabase = auditScope.ServiceProvider.GetRequiredService<NegDbContext>();
+            Assert.True(await auditDatabase.AuthorizationDecisionAudits.AnyAsync(item =>
+                item.CorrelationId == "neg020-schema" && item.Allowed));
+        }
 
         var secretPayload = new CreateImportBatchRequest(
             "sis-alpha", "institution.reference", "1.0", 1, ImportMode.CreateOnly,

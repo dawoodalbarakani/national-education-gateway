@@ -18,6 +18,15 @@ updates:
       - dependencies
       - security
 
+  - package-ecosystem: nuget
+    directory: /tests/backend/Neg.Api.Tests
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - security
+
   - package-ecosystem: npm
     directory: /
     schedule:

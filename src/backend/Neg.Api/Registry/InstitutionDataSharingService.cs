@@ -26,10 +26,10 @@ public sealed partial class InstitutionDataSharingService(
         if (actorId is null) return Failure<DataSharingRequestDto>(StatusCodes.Status401Unauthorized, "unauthenticated");
         if (institutionId == Guid.Empty || !TenantMatches(actor, institutionId))
             return Failure<DataSharingRequestDto>(StatusCodes.Status404NotFound, "tenant_context_mismatch");
-        if (!ValidRequest(request))
-            return Failure<DataSharingRequestDto>(StatusCodes.Status400BadRequest, "invalid_data_sharing_request");
         if (!await IsAuthorizedAsync(actor, institutionId, null, "request", (int)request.Classification, correlationId, cancellationToken))
             return Failure<DataSharingRequestDto>(StatusCodes.Status403Forbidden, "data_sharing_request_forbidden");
+        if (!ValidRequest(request))
+            return Failure<DataSharingRequestDto>(StatusCodes.Status400BadRequest, "invalid_data_sharing_request");
 
         var ownerId = request.Scope == DataSharingScope.NationalAggregation
             ? institutionId
@@ -261,10 +261,10 @@ public sealed partial class InstitutionDataSharingService(
         if (actorId is null) return Failure<DataSharingDecisionDto>(StatusCodes.Status401Unauthorized, "unauthenticated");
         if (institutionId == Guid.Empty || !TenantMatches(actor, institutionId))
             return Failure<DataSharingDecisionDto>(StatusCodes.Status404NotFound, "tenant_context_mismatch");
-        if (!ValidEvaluation(request))
-            return Failure<DataSharingDecisionDto>(StatusCodes.Status400BadRequest, "invalid_data_sharing_evaluation");
         if (!await IsAuthorizedAsync(actor, institutionId, null, "evaluate", (int)request.Classification, correlationId, cancellationToken))
             return Failure<DataSharingDecisionDto>(StatusCodes.Status403Forbidden, "data_sharing_evaluation_forbidden");
+        if (!ValidEvaluation(request))
+            return Failure<DataSharingDecisionDto>(StatusCodes.Status400BadRequest, "invalid_data_sharing_evaluation");
 
         var ownerId = request.Scope == DataSharingScope.NationalAggregation
             ? institutionId

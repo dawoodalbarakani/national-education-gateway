@@ -39,6 +39,12 @@ public sealed class ConnectorLifecycleTests : IClassFixture<NegApiFactory>
                 ConnectorType.StudentInformationSystem, "openemis", "2.0", "2.4.1"),
             "neg019-invalid-version");
         Assert.Equal(400, invalidVersion.StatusCode);
+        await using (var auditScope = _factory.Services.CreateAsyncScope())
+        {
+            var auditDatabase = auditScope.ServiceProvider.GetRequiredService<NegDbContext>();
+            Assert.True(await auditDatabase.AuthorizationDecisionAudits.AnyAsync(item =>
+                item.CorrelationId == "neg019-invalid-version" && item.Allowed));
+        }
         var invalidProviderVersion = await service.CreateAsync(actor, seed.InstitutionId,
             new CreateConnectorRequest(
                 "SIS_BAD_PROVIDER", "Invalid Provider Version",
@@ -120,6 +126,12 @@ public sealed class ConnectorLifecycleTests : IClassFixture<NegApiFactory>
             new RecordConnectorHealthRequest(ConnectorHealthStatus.Unhealthy, null, null, "Missing reason code"),
             "neg019-health-invalid");
         Assert.Equal(400, unhealthyWithoutReason.StatusCode);
+        await using (var auditScope = _factory.Services.CreateAsyncScope())
+        {
+            var auditDatabase = auditScope.ServiceProvider.GetRequiredService<NegDbContext>();
+            Assert.True(await auditDatabase.AuthorizationDecisionAudits.AnyAsync(item =>
+                item.CorrelationId == "neg019-health-invalid" && item.Allowed));
+        }
 
         var degraded = await service.RecordHealthAsync(actor, seed.InstitutionId, connectorId,
             new RecordConnectorHealthRequest(ConnectorHealthStatus.Degraded, 2400, "slow_response", "Provider response is slow"),

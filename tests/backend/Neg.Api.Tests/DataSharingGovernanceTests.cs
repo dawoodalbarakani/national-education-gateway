@@ -139,6 +139,22 @@ public sealed class DataSharingGovernanceTests : IClassFixture<NegApiFactory>
             "neg017-invalid-aggregation");
         Assert.Equal(400, invalid.StatusCode);
 
+        var invalidEvaluation = await service.EvaluateAsync(actor, institutionId,
+            new EvaluateDataSharingRequest(
+                DataSharingScope.NationalAggregation, null, "student.records",
+                "national-reporting", DataClassification.Confidential, 90, 20),
+            "neg017-invalid-evaluation");
+        Assert.Equal(400, invalidEvaluation.StatusCode);
+
+        await using (var auditScope = _factory.Services.CreateAsyncScope())
+        {
+            var auditDatabase = auditScope.ServiceProvider.GetRequiredService<NegDbContext>();
+            Assert.True(await auditDatabase.AuthorizationDecisionAudits.AnyAsync(item =>
+                item.CorrelationId == "neg017-invalid-aggregation" && item.Allowed));
+            Assert.True(await auditDatabase.AuthorizationDecisionAudits.AnyAsync(item =>
+                item.CorrelationId == "neg017-invalid-evaluation" && item.Allowed));
+        }
+
         var request = await service.CreateRequestAsync(actor, institutionId,
             new CreateDataSharingRequest(
                 DataSharingScope.NationalAggregation, null, "national-aggregate.enrollment",
