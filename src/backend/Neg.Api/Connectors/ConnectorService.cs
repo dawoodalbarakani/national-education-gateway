@@ -32,10 +32,10 @@ public sealed partial class ConnectorService(
         if (actorId is null) return Failure<ConnectorDto>(401, "unauthenticated");
         if (!TenantMatches(actor, institutionId))
             return Failure<ConnectorDto>(404, "tenant_context_mismatch");
-        if (!ValidCreateRequest(request))
-            return Failure<ConnectorDto>(400, "invalid_connector_registration");
         if (!await IsAuthorizedAsync(actor, institutionId, null, "manage", correlationId, cancellationToken))
             return Failure<ConnectorDto>(403, "connector_management_forbidden");
+        if (!ValidCreateRequest(request))
+            return Failure<ConnectorDto>(400, "invalid_connector_registration");
 
         var key = request.Key.Trim().ToUpperInvariant();
         if (await database.IntegrationConnectors.AnyAsync(item =>
@@ -179,10 +179,10 @@ public sealed partial class ConnectorService(
         if (actorId is null) return Failure<ConnectorHealthDto>(401, "unauthenticated");
         if (!TenantMatches(actor, institutionId))
             return Failure<ConnectorHealthDto>(404, "tenant_context_mismatch");
-        if (!ValidHealthRequest(request))
-            return Failure<ConnectorHealthDto>(400, "invalid_connector_health_report");
         if (!await IsAuthorizedAsync(actor, institutionId, connectorId, "health", correlationId, cancellationToken))
             return Failure<ConnectorHealthDto>(403, "connector_health_forbidden");
+        if (!ValidHealthRequest(request))
+            return Failure<ConnectorHealthDto>(400, "invalid_connector_health_report");
 
         var connector = await database.IntegrationConnectors
             .SingleOrDefaultAsync(item => item.Id == connectorId && item.InstitutionId == institutionId, cancellationToken);

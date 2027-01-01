@@ -36,10 +36,10 @@ public sealed partial class ImportService(
         if (actorId is null) return Failure<ImportBatchDetailsDto>(401, "unauthenticated");
         if (!TenantMatches(actor, institutionId))
             return Failure<ImportBatchDetailsDto>(404, "tenant_context_mismatch");
-        if (!ValidBatchRequest(request))
-            return Failure<ImportBatchDetailsDto>(400, "invalid_import_batch");
         if (!await IsAuthorizedAsync(actor, institutionId, null, request.Classification, "manage", correlationId, cancellationToken))
             return Failure<ImportBatchDetailsDto>(403, "import_management_forbidden");
+        if (!ValidBatchRequest(request))
+            return Failure<ImportBatchDetailsDto>(400, "invalid_import_batch");
 
         var sourceSystem = request.SourceSystem.Trim().ToLowerInvariant();
         var dataDomain = request.DataDomain.Trim().ToLowerInvariant();
