@@ -24,9 +24,12 @@ The application connection must use a dedicated PostgreSQL runtime login that is
 - NOSUPERUSER
 - NOBYPASSRLS
 - NOCREATEDB and NOCREATEROLE
-- Not a member of any role that grants BYPASSRLS or superuser privileges
+- NOINHERIT, so ambient privileges from granted roles are not inherited
+- Not a member of any role that grants BYPASSRLS or superuser privileges; NOINHERIT alone is insufficient because membership can still permit SET ROLE
+- No CREATE privilege on the application schema
+- Not the owner of tenant-scoped tables
 
-The runtime role receives only the database/schema/table/sequence privileges required by the application. It must not own tenant tables. Use a separate migration/administration identity for schema changes; do not run the application with the migration owner or a superuser. CI provisions a temporary non-superuser neg_runtime role and tests policies through that connection rather than relying on the superuser test connection.
+The runtime role receives only the database/schema/table/sequence privileges required by the application. It must not own tenant tables. Use a separate migration/administration identity for schema changes; do not run the application with the migration owner or a superuser. CI provisions a temporary least-privilege neg_runtime role and tests policies through that connection rather than relying on the superuser test connection. The integration contract verifies all five role flags (including CREATEDB, CREATEROLE, and INHERIT), privileged role memberships, schema CREATE, and tenant-table ownership.
 
 Example provisioning (replace database name and inject the password from a secret store):
 
@@ -47,7 +50,7 @@ The application must connect as neg_runtime, not neg_migrator. Rotate the passwo
 
 ## Bypass paths and limitations
 
-PostgreSQL superusers and roles with BYPASSRLS can bypass row policies. Table owners normally bypass RLS unless FORCE ROW LEVEL SECURITY is enabled; this migration enables FORCE on every protected table. Superusers still bypass FORCE, so application runtime credentials must never be superuser or BYPASSRLS. Migration and emergency administration identities are privileged bypass paths and must be restricted, audited, and unavailable to normal application requests.
+PostgreSQL superusers and roles with BYPASSRLS can bypass row policies. A runtime login that is a member of such a role can also assume that role with SET ROLE even when NOINHERIT is set; therefore, check role membership as well as the runtime login's own flags. Table owners normally bypass RLS unless FORCE ROW LEVEL SECURITY is enabled; this migration enables FORCE on every protected table. Superusers still bypass FORCE, so application runtime credentials must never be superuser, BYPASSRLS, a member of a privileged role, or an owner of tenant tables. Migration and emergency administration identities are privileged bypass paths and must be restricted, audited, and unavailable to normal application requests.
 
 The tenant GUC is a trusted application context, not an independent identity provider. RLS prevents accidental cross-tenant reads/writes and missing tenant predicates; it does not protect against a fully compromised application runtime that can deliberately set another tenant ID. The API middleware must continue to validate membership and the authorization service must continue to enforce permissions. Country deployments remain isolated by separate databases and credentials.
 

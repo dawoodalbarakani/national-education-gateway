@@ -143,7 +143,7 @@ public sealed class MinistryRowLevelSecurityTests : IClassFixture<NegApiFactory>
                         NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
                 ELSE
                     ALTER ROLE neg_runtime WITH LOGIN PASSWORD 'neg_runtime_test'
-                        NOSUPERUSER NOBYPASSRLS;
+                        NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
                 END IF;
             END
             $neg$;

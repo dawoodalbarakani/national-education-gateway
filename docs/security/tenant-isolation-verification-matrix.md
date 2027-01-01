@@ -17,6 +17,7 @@ Institution isolation is enforced at four independent application/database bound
 | Expired / inactive membership | `TenantContextTests.Tenant_context_rejects_memberships_that_are_expired_or_not_active` |
 | Scoped permissions, department, clearance, expiration, institution mismatch | `AuthorizationTests` |
 | Runtime role cannot bypass RLS; table policies, tenant reads/writes, cross-tenant mutation | `InstitutionRowLevelSecurityTests.Runtime_role_is_forced_through_RLS_and_cannot_read_or_write_another_tenant` |
+| Runtime role has no CREATEDB/CREATEROLE/INHERIT, no privileged-role membership, no schema CREATE, and does not own tenant tables | `InstitutionRowLevelSecurityTests.Runtime_role_has_no_database_or_role_admin_privileges_or_privileged_role_memberships` |
 | Transaction-local tenant GUC reset after commit and rollback, including same-connection reuse | `PostgreSqlTenantSettingLifecycleTests.Tenant_setting_is_transaction_local_and_does_not_leak_when_a_connection_is_reused` |
 
 ## Runtime connection requirements
@@ -26,7 +27,8 @@ The RLS integration tests must use `NEG_RLS_TEST_DATABASE` configured for a dedi
 ## Operational acceptance
 
 - Provision application credentials independently from migration credentials.
-- Verify `rolsuper = false`, `rolbypassrls = false`, and no inherited bypass-capable role membership.
+- Verify `rolsuper = false`, `rolcreatedb = false`, `rolcreaterole = false`, `rolinherit = false`, and `rolbypassrls = false`.
+- Verify no membership (including SET ROLE capability) in a superuser or BYPASSRLS role, no CREATE on the application schema, and no ownership of tenant tables.
 - Apply migrations with the migration identity; serve application traffic with the restricted runtime identity.
 - Keep tenant context transaction-local and never accept it from request headers.
 - Test both read and write denial for cross-tenant access using the runtime role.

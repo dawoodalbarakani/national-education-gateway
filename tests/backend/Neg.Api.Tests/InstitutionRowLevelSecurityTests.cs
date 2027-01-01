@@ -41,6 +41,62 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
     public InstitutionRowLevelSecurityTests(NegApiFactory factory) => _factory = factory;
 
     [Fact]
+    public async Task Runtime_role_has_no_database_or_role_admin_privileges_or_privileged_role_memberships()
+    {
+        await EnsureDatabaseAsync();
+        await ProvisionRuntimeRoleAsync();
+        var connectionString = Environment.GetEnvironmentVariable("NEG_RLS_TEST_DATABASE");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        await using (var roleCommand = new NpgsqlCommand("""
+            SELECT rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolbypassrls
+            FROM pg_roles WHERE rolname = current_user
+            """, connection))
+        await using (var reader = await roleCommand.ExecuteReaderAsync())
+        {
+            Assert.True(await reader.ReadAsync());
+            Assert.False(reader.GetBoolean(0), "The runtime role must not be a superuser.");
+            Assert.False(reader.GetBoolean(1), "The runtime role must not create databases.");
+            Assert.False(reader.GetBoolean(2), "The runtime role must not create or alter roles.");
+            Assert.False(reader.GetBoolean(3), "The runtime role must not inherit ambient role privileges.");
+            Assert.False(reader.GetBoolean(4), "The runtime role must not bypass row-level security.");
+        }
+
+        await using (var membershipCommand = new NpgsqlCommand("""
+            SELECT COUNT(*)
+            FROM pg_roles privileged
+            WHERE (privileged.rolsuper OR privileged.rolbypassrls)
+              AND privileged.oid <> (SELECT oid FROM pg_roles WHERE rolname = current_user)
+              AND pg_has_role(current_user, privileged.oid, 'MEMBER')
+            """, connection))
+        {
+            Assert.True((long)(await membershipCommand.ExecuteScalarAsync())! == 0L,
+                "The runtime role must not be able to SET ROLE to a superuser or BYPASSRLS role.");
+        }
+
+        await using (var schemaCommand = new NpgsqlCommand(
+            "SELECT has_schema_privilege(current_user, 'public', 'CREATE')", connection))
+        {
+            Assert.False((bool)(await schemaCommand.ExecuteScalarAsync())!,
+                "The runtime role must not create objects in the application schema.");
+        }
+
+        foreach (var table in TenantTables)
+        {
+            await using var ownerCommand = new NpgsqlCommand(
+                "SELECT EXISTS (SELECT 1 FROM pg_class WHERE relnamespace = 'public'::regnamespace " +
+                "AND relname = @table AND relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user))",
+                connection);
+            ownerCommand.Parameters.AddWithValue("table", table);
+            Assert.False((bool)(await ownerCommand.ExecuteScalarAsync())!,
+                $"The runtime role must not own tenant table {table}.");
+        }
+    }
+
+    [Fact]
     public async Task Runtime_role_is_forced_through_RLS_and_cannot_read_or_write_another_tenant()
     {
         await EnsureDatabaseAsync();
@@ -609,7 +665,7 @@ public sealed class InstitutionRowLevelSecurityTests : IClassFixture<NegApiFacto
                         NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
                 ELSE
                     ALTER ROLE neg_runtime WITH LOGIN PASSWORD 'neg_runtime_test'
-                        NOSUPERUSER NOBYPASSRLS;
+                        NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
                 END IF;
             END
             $neg$;
