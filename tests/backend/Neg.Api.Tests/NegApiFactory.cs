@@ -21,7 +21,7 @@ public sealed class NegApiFactory : WebApplicationFactory<Program>
             var connectionString = Environment.GetEnvironmentVariable("NEG_TEST_DATABASE")
                 ?? "Host=localhost;Port=5432;Database=neg_test;Username=postgres;Password=postgres";
 
-            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            var settings = new Dictionary<string, string?>
             {
                 ["ConnectionStrings:NegDatabase"] = connectionString,
                 ["Identity:AllowSelfRegistration"] = "true",
@@ -29,7 +29,8 @@ public sealed class NegApiFactory : WebApplicationFactory<Program>
                 ["Authentication:OidcProviders:test:Authority"] = "https://issuer.example.test",
                 ["Authentication:OidcProviders:test:ClientId"] = "neg-test-client",
                 ["Authentication:OidcProviders:test:ClientSecret"] = "not-a-real-secret"
-            });
+            };
+            configuration.AddInMemoryCollection(settings);
         });
     }
 }

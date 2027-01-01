@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,6 +67,76 @@ public sealed class AuthenticationTests : IClassFixture<NegApiFactory>
     }
 
     [Fact]
+    public async Task Login_is_rate_limited_per_client_ip()
+    {
+        await EnsureDatabaseAsync();
+        const string limitVariable = "Security__RateLimits__Login__PermitLimit";
+        var previousLimit = Environment.GetEnvironmentVariable(limitVariable);
+        Environment.SetEnvironmentVariable(limitVariable, "20");
+        try
+        {
+            using var isolatedFactory = new NegApiFactory();
+            Assert.Equal(20, isolatedFactory.Services.GetRequiredService<IConfiguration>()
+                .GetValue<int>("Security:RateLimits:Login:PermitLimit"));
+            using var client = isolatedFactory.CreateClient();
+
+            HttpResponseMessage? last = null;
+            for (var attempt = 0; attempt < 21; attempt++)
+            {
+                last?.Dispose();
+                last = await client.PostAsJsonAsync("/API/V1/AUTH/LOGIN/", new
+                {
+                    username = $"missing-user-{attempt}",
+                    password = "not-a-real-password"
+                });
+            }
+
+            Assert.NotNull(last);
+            Assert.Equal((HttpStatusCode)429, last.StatusCode);
+            Assert.True(last.Headers.Contains("Retry-After"));
+            last.Dispose();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(limitVariable, previousLimit);
+        }
+    }
+
+    [Fact]
+    public async Task Registration_is_rate_limited_before_user_creation()
+    {
+        await EnsureDatabaseAsync();
+        const string limitVariable = "Security__RateLimits__Registration__PermitLimit";
+        var previousLimit = Environment.GetEnvironmentVariable(limitVariable);
+        Environment.SetEnvironmentVariable(limitVariable, "5");
+        try
+        {
+            using var isolatedFactory = new NegApiFactory();
+            using var client = isolatedFactory.CreateClient();
+
+            HttpResponseMessage? last = null;
+            for (var attempt = 0; attempt < 6; attempt++)
+            {
+                last?.Dispose();
+                last = await client.PostAsJsonAsync("/api/v1/auth/register", new
+                {
+                    username = "ab",
+                    password = "Correct-Horse-Battery-42!"
+                });
+            }
+
+            Assert.NotNull(last);
+            Assert.Equal((HttpStatusCode)429, last.StatusCode);
+            Assert.True(last.Headers.Contains("Retry-After"));
+            last.Dispose();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(limitVariable, previousLimit);
+        }
+    }
+
+    [Fact]
     public async Task Login_rejects_invalid_password_without_authenticating_user()
     {
         await EnsureDatabaseAsync();
@@ -86,6 +157,34 @@ public sealed class AuthenticationTests : IClassFixture<NegApiFactory>
         });
 
         Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task Registration_rejects_passwords_longer_than_256_characters()
+    {
+        await EnsureDatabaseAsync();
+        using var client = _factory.CreateClient();
+        using var response = await client.PostAsJsonAsync("/api/v1/auth/register", new
+        {
+            username = $"long-password-{Guid.NewGuid():N}",
+            password = new string('A', 257)
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Login_rejects_oversized_username_and_password_before_database_lookup()
+    {
+        using var isolatedFactory = new NegApiFactory();
+        using var client = isolatedFactory.CreateClient();
+        using var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            username = new string('u', 65),
+            password = new string('P', 257)
+        });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Theory]

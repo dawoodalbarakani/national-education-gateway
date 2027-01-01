@@ -11,8 +11,8 @@ public sealed class GlobalExceptionHandler(
         CancellationToken cancellationToken)
     {
         logger.LogError(
-            exception,
-            "An unhandled exception occurred. TraceId: {TraceId}",
+            "An unhandled exception occurred. ExceptionType: {ExceptionType} TraceId: {TraceId}",
+            exception.GetType().Name,
             httpContext.TraceIdentifier);
 
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;

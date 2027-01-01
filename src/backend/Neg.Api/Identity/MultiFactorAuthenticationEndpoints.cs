@@ -65,8 +65,9 @@ public static class MultiFactorAuthenticationEndpoints
             var user = await users.GetUserAsync(principal);
             if (user is null) return Results.Unauthorized();
 
-            if (!await users.VerifyTwoFactorTokenAsync(
-                user, TokenOptions.DefaultAuthenticatorProvider, NormalizeCode(request.Code)))
+            if (!IsValidAuthenticatorCode(request.Code)
+                || !await users.VerifyTwoFactorTokenAsync(
+                    user, TokenOptions.DefaultAuthenticatorProvider, NormalizeCode(request.Code)))
                 return Results.ValidationProblem(new Dictionary<string, string[]>
                 {
                     ["code"] = ["The authenticator code is invalid."]
@@ -97,8 +98,9 @@ public static class MultiFactorAuthenticationEndpoints
             if (await IsPrivilegedAsync(user, users, configuration))
                 return Results.Conflict(new { error = "mfa_required_for_privileged_account" });
 
-            if (!await users.VerifyTwoFactorTokenAsync(
-                user, TokenOptions.DefaultAuthenticatorProvider, NormalizeCode(request.Code)))
+            if (!IsValidAuthenticatorCode(request.Code)
+                || !await users.VerifyTwoFactorTokenAsync(
+                    user, TokenOptions.DefaultAuthenticatorProvider, NormalizeCode(request.Code)))
                 return Results.Unauthorized();
 
             var disabled = await users.SetTwoFactorEnabledAsync(user, false);
@@ -118,8 +120,9 @@ public static class MultiFactorAuthenticationEndpoints
             if (user is null) return Results.Unauthorized();
             if (!await users.GetTwoFactorEnabledAsync(user)) return Results.Conflict();
 
-            if (!await users.VerifyTwoFactorTokenAsync(
-                user, TokenOptions.DefaultAuthenticatorProvider, NormalizeCode(request.Code)))
+            if (!IsValidAuthenticatorCode(request.Code)
+                || !await users.VerifyTwoFactorTokenAsync(
+                    user, TokenOptions.DefaultAuthenticatorProvider, NormalizeCode(request.Code)))
                 return Results.Unauthorized();
 
             var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
@@ -134,6 +137,7 @@ public static class MultiFactorAuthenticationEndpoints
         {
             if (!string.IsNullOrWhiteSpace(request.RecoveryCode))
             {
+                if (!IsValidRecoveryCode(request.RecoveryCode)) return Results.Unauthorized();
                 var recoveryResult = await signInManager.TwoFactorRecoveryCodeSignInAsync(
                     request.RecoveryCode.Trim());
                 return recoveryResult.Succeeded
@@ -141,7 +145,7 @@ public static class MultiFactorAuthenticationEndpoints
                     : Results.Unauthorized();
             }
 
-            if (string.IsNullOrWhiteSpace(request.Code)) return Results.Unauthorized();
+            if (!IsValidAuthenticatorCode(request.Code)) return Results.Unauthorized();
 
             var result = await signInManager.TwoFactorAuthenticatorSignInAsync(
                 NormalizeCode(request.Code),
@@ -172,6 +176,19 @@ public static class MultiFactorAuthenticationEndpoints
     private static string NormalizeCode(string? code) =>
         (code ?? string.Empty).Replace(" ", string.Empty, StringComparison.Ordinal)
             .Replace("-", string.Empty, StringComparison.Ordinal);
+
+    private static bool IsValidAuthenticatorCode(string? code)
+    {
+        var normalized = NormalizeCode(code);
+        return normalized.Length == 6 && normalized.All(char.IsAsciiDigit);
+    }
+
+    private static bool IsValidRecoveryCode(string? code)
+    {
+        var normalized = code?.Trim();
+        return normalized is { Length: >= 6 and <= 64 }
+            && normalized.All(character => char.IsAsciiLetterOrDigit(character) || character == '-');
+    }
 
     private static async Task<bool> IsPrivilegedAsync(
         NegUser user,

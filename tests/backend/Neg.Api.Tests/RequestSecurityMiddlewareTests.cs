@@ -8,6 +8,19 @@ namespace Neg.Api.Tests;
 public sealed class RequestSecurityMiddlewareTests
 {
     [Fact]
+    public async Task Trace_method_is_rejected_even_without_browser_origin_headers()
+    {
+        var context = CreateContext("TRACE", authenticated: false);
+        var reached = false;
+        var middleware = CreateMiddleware(_ => { reached = true; return Task.CompletedTask; });
+
+        await middleware.InvokeAsync(context);
+
+        Assert.False(reached);
+        Assert.Equal(StatusCodes.Status405MethodNotAllowed, context.Response.StatusCode);
+    }
+
+    [Fact]
     public async Task Authenticated_mutation_from_untrusted_origin_is_rejected()
     {
         var context = CreateContext("POST", authenticated: true);

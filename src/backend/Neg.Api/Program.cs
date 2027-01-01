@@ -1,6 +1,7 @@
 using System.Security.Claims;
+using System.Net;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
@@ -24,6 +25,18 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddCountryDeployment();
 builder.AddNegObservability();
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    var trustedProxyAddresses = builder.Configuration.GetSection("Network:TrustedProxyAddresses").Get<string[]>() ?? [];
+    foreach (var address in trustedProxyAddresses)
+    {
+        if (!IPAddress.TryParse(address, out var parsedAddress))
+            throw new InvalidOperationException($"Network:TrustedProxyAddresses contains an invalid IP address: {address}");
+        options.KnownProxies.Add(parsedAddress);
+    }
+});
 
 builder.Services
     .AddOptions<PlatformOptions>()
@@ -191,19 +204,34 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddAuthorization();
-builder.Services.AddRateLimiter(options =>
-{
-    options.AddPolicy("federation-token", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+var loginRateLimit = Math.Clamp(builder.Configuration.GetValue("Security:RateLimits:Login:PermitLimit", 300), 1, 100_000);
+var loginRateWindow = Math.Clamp(builder.Configuration.GetValue("Security:RateLimits:Login:WindowSeconds", 300), 1, 86_400);
+var twoFactorRateLimit = Math.Clamp(builder.Configuration.GetValue("Security:RateLimits:TwoFactorLogin:PermitLimit", 120), 1, 100_000);
+var twoFactorRateWindow = Math.Clamp(builder.Configuration.GetValue("Security:RateLimits:TwoFactorLogin:WindowSeconds", 300), 1, 86_400);
+var registrationRateLimit = Math.Clamp(builder.Configuration.GetValue("Security:RateLimits:Registration:PermitLimit", 20), 1, 100_000);
+var registrationRateWindow = Math.Clamp(builder.Configuration.GetValue("Security:RateLimits:Registration:WindowSeconds", 3_600), 1, 86_400);
+builder.Services.AddSingleton<PartitionedRateLimiter<HttpContext>>(_ =>
+    PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+    {
+        var normalizedPath = httpContext.Request.Path.Value?.TrimEnd('/').ToLowerInvariant();
+        var (policy, permitLimit, window) = normalizedPath switch
+        {
+            "/api/v1/auth/login" => ("auth-login", loginRateLimit, TimeSpan.FromSeconds(loginRateWindow)),
+            "/api/v1/auth/login/2fa" => ("auth-2fa", twoFactorRateLimit, TimeSpan.FromSeconds(twoFactorRateWindow)),
+            "/api/v1/auth/register" => ("auth-register", registrationRateLimit, TimeSpan.FromSeconds(registrationRateWindow)),
+            _ => ("federation-token", 10, TimeSpan.FromMinutes(1))
+        };
+        var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"{policy}:{clientIp}",
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 10,
-                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = permitLimit,
+                Window = window,
                 QueueLimit = 0,
                 AutoReplenishment = true
-            }));
-});
+            });
+    }));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<InstitutionTenantContext>();
 builder.Services.AddScoped<IInstitutionTenantContext>(services =>
@@ -237,10 +265,13 @@ builder.Services.AddOpenApi("v1", options =>
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 if (builder.Configuration.GetValue<bool>($"{CountryDeploymentOptions.SectionName}:Enabled"))
     app.UseRequestLocalization();
+app.UseRouting();
+app.UseMiddleware<ClientRateLimitMiddleware>();
 app.UseAuthentication();
 app.UseMiddleware<RequestSecurityMiddleware>();
 app.Use(async (context, next) =>
@@ -270,7 +301,6 @@ app.Use(async (context, next) =>
 app.UseMiddleware<InstitutionTenantContextMiddleware>();
 app.UseMiddleware<FederationAuthenticationMiddleware>();
 app.UseAuthorization();
-app.UseRateLimiter();
 
 app.MapGet("/", (IOptions<PlatformOptions> options) => Results.Ok(new
 {

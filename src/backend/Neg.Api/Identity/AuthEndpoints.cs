@@ -31,11 +31,11 @@ public static partial class AuthEndpoints
                 });
             }
 
-            if (string.IsNullOrWhiteSpace(request.Password))
+            if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length > 256)
             {
                 return (IResult)Results.ValidationProblem(new Dictionary<string, string[]>
                 {
-                    ["password"] = ["Password is required."]
+                    ["password"] = ["Password is required and must not exceed 256 characters."]
                 });
             }
 
@@ -65,7 +65,10 @@ public static partial class AuthEndpoints
             UserManager<NegUser> userManager,
             IConfiguration configuration) =>
         {
-            if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+            if (string.IsNullOrWhiteSpace(request.Username)
+                || !ValidUsername.IsMatch(request.Username.Trim())
+                || string.IsNullOrWhiteSpace(request.Password)
+                || request.Password.Length > 256)
             {
                 return (IResult)Results.Unauthorized();
             }
