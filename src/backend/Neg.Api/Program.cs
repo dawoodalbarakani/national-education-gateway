@@ -210,6 +210,8 @@ var twoFactorRateLimit = Math.Clamp(builder.Configuration.GetValue("Security:Rat
 var twoFactorRateWindow = Math.Clamp(builder.Configuration.GetValue("Security:RateLimits:TwoFactorLogin:WindowSeconds", 300), 1, 86_400);
 var registrationRateLimit = Math.Clamp(builder.Configuration.GetValue("Security:RateLimits:Registration:PermitLimit", 20), 1, 100_000);
 var registrationRateWindow = Math.Clamp(builder.Configuration.GetValue("Security:RateLimits:Registration:WindowSeconds", 3_600), 1, 86_400);
+var federationTokenRateLimit = Math.Clamp(builder.Configuration.GetValue("Security:RateLimits:FederationToken:PermitLimit", 10), 1, 100_000);
+var federationTokenRateWindow = Math.Clamp(builder.Configuration.GetValue("Security:RateLimits:FederationToken:WindowSeconds", 60), 1, 86_400);
 builder.Services.AddSingleton<PartitionedRateLimiter<HttpContext>>(_ =>
     PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
     {
@@ -219,7 +221,8 @@ builder.Services.AddSingleton<PartitionedRateLimiter<HttpContext>>(_ =>
             "/api/v1/auth/login" => ("auth-login", loginRateLimit, TimeSpan.FromSeconds(loginRateWindow)),
             "/api/v1/auth/login/2fa" => ("auth-2fa", twoFactorRateLimit, TimeSpan.FromSeconds(twoFactorRateWindow)),
             "/api/v1/auth/register" => ("auth-register", registrationRateLimit, TimeSpan.FromSeconds(registrationRateWindow)),
-            _ => ("federation-token", 10, TimeSpan.FromMinutes(1))
+            "/api/v1/federation/token" => ("federation-token", federationTokenRateLimit, TimeSpan.FromSeconds(federationTokenRateWindow)),
+            _ => ("default", 100_000, TimeSpan.FromHours(1))
         };
         var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return RateLimitPartition.GetFixedWindowLimiter(

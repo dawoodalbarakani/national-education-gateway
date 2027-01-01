@@ -16,7 +16,7 @@ public static class FederationEndpoints
         {
             var result = await service.IssueTokenAsync(request, ct);
             return ToResult(result);
-        }).RequireRateLimiting("federation-token").WithName("IssueFederationAccessToken");
+        }).WithName("IssueFederationAccessToken");
 
         group.MapGet("/contracts", (
             IFederationContext federation,
