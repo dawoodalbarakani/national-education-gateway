@@ -33,3 +33,6 @@ The RLS integration tests must use `NEG_RLS_TEST_DATABASE` configured for a dedi
 - Keep tenant context transaction-local and never accept it from request headers.
 - Test both read and write denial for cross-tenant access using the runtime role.
 - Treat any RLS rollback or runtime role privilege change as a security-sensitive operational change requiring review.
+
+
+Security findings severity, triage targets, false-positive evidence, and remediation workflow: [Security Findings and Response](security-findings-response.md).
