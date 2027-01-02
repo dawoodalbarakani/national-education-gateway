@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Http;
+using Neg.Api.Security;
 
 namespace Neg.Api.Identity;
 
@@ -31,11 +33,11 @@ public static partial class AuthEndpoints
                 });
             }
 
-            if (string.IsNullOrWhiteSpace(request.Password))
+            if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length > 256)
             {
                 return (IResult)Results.ValidationProblem(new Dictionary<string, string[]>
                 {
-                    ["password"] = ["Password is required."]
+                    ["password"] = ["Password is required and must not exceed 256 characters."]
                 });
             }
 
@@ -57,7 +59,8 @@ public static partial class AuthEndpoints
 
             return (IResult)Results.Created($"/api/v1/auth/users/{user.Id}", new { id = user.Id, username = user.UserName });
         })
-        .WithName("RegisterUser");
+        .WithName("RegisterUser")
+        .Produces<RateLimitExceededResponse>(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/login", async (
             LoginRequest request,
@@ -65,7 +68,10 @@ public static partial class AuthEndpoints
             UserManager<NegUser> userManager,
             IConfiguration configuration) =>
         {
-            if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+            if (string.IsNullOrWhiteSpace(request.Username)
+                || !ValidUsername.IsMatch(request.Username.Trim())
+                || string.IsNullOrWhiteSpace(request.Password)
+                || request.Password.Length > 256)
             {
                 return (IResult)Results.Unauthorized();
             }
@@ -95,7 +101,8 @@ public static partial class AuthEndpoints
 
             return Results.NoContent();
         })
-        .WithName("LoginWithUsername");
+        .WithName("LoginWithUsername")
+        .Produces<RateLimitExceededResponse>(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/logout", async (SignInManager<NegUser> signInManager) =>
         {

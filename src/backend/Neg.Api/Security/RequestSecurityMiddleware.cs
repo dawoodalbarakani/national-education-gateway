@@ -9,13 +9,19 @@ public sealed class RequestSecurityMiddleware(RequestDelegate next, IConfigurati
     {
         HttpMethods.Get,
         HttpMethods.Head,
-        HttpMethods.Options,
-        HttpMethods.Trace
+        HttpMethods.Options
     };
 
     public async Task InvokeAsync(HttpContext context)
     {
         ApplySecurityHeaders(context);
+
+        if (string.Equals(context.Request.Method, "TRACE", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+            context.Response.Headers.Allow = "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS";
+            return;
+        }
 
         if (!SafeMethods.Contains(context.Request.Method)
             && IsBrowserOriginPresent(context)

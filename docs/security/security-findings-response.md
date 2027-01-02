@@ -38,5 +38,9 @@ Treat any potentially live credential found in source, logs, artifacts, or issue
 - Secret scanning and push protection are enabled.
 - CodeQL runs on pull requests, pushes to `main`, and the scheduled weekly scan.
 - CI runs PostgreSQL-backed negative authorization, tenant-isolation, RLS, and runtime-role tests.
+- Login, 2FA completion, self-registration, and federation token issuance have separate IP-partitioned fixed-window rate limits; Identity account lockout remains enabled as a second control. The in-process limiter is per API instance; deployments with multiple replicas must also enforce shared limits at the gateway or through a shared rate-limit store.
+- Set `Network:TrustedProxyAddresses` to the exact reverse-proxy IPs before relying on forwarded client addresses for rate limiting. Do not trust arbitrary `X-Forwarded-For` values.
+- Default limits are 300 login attempts per 5 minutes, 120 2FA completions per 5 minutes, 20 registrations per hour, and 10 federation-token issuances per minute per client IP. Override `Security:RateLimits:*` for deployment-specific traffic profiles.
+- Usernames are bounded to 3–64 characters, passwords to 256 characters, authenticator codes to six ASCII digits, and recovery codes to 6–64 ASCII alphanumeric/hyphen characters. The 429 response and input bounds are represented in OpenAPI. TRACE is rejected; unhandled exception and import-persistence logs record exception types and correlation identifiers without serializing exception messages or stack traces that may contain credentials.
 
 Repository administrators should review security-alert availability and workflow permissions whenever repository ownership, visibility, or GitHub plan settings change. An unavailable alert source must be recorded as a coverage gap, not reported as zero findings.

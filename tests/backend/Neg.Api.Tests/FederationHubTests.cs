@@ -19,6 +19,42 @@ public sealed class FederationHubTests : IClassFixture<NegApiFactory>
     public FederationHubTests(NegApiFactory factory) => _factory = factory;
 
     [Fact]
+    public async Task Federation_token_issuance_is_rate_limited_per_client_ip()
+    {
+        await EnsureDatabaseAsync();
+        var seed = await SeedFederationPartnerAsync(includePolicy: false);
+        const string limitVariable = "Security__RateLimits__FederationToken__PermitLimit";
+        var previousLimit = Environment.GetEnvironmentVariable(limitVariable);
+        Environment.SetEnvironmentVariable(limitVariable, "10");
+        try
+        {
+            using var isolatedFactory = new NegApiFactory();
+            using var client = isolatedFactory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost")
+            });
+            client.DefaultRequestHeaders.Add("X-NEG-Contract-Version", "1.0");
+
+            HttpResponseMessage? last = null;
+            for (var attempt = 0; attempt < 11; attempt++)
+            {
+                last?.Dispose();
+                last = await client.PostAsJsonAsync("/api/v1/federation/token",
+                    new FederationTokenRequest(seed.ClientId, seed.ClientSecret));
+            }
+
+            Assert.NotNull(last);
+            Assert.Equal((HttpStatusCode)429, last.StatusCode);
+            Assert.True(last.Headers.Contains("Retry-After"));
+            last.Dispose();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(limitVariable, previousLimit);
+        }
+    }
+
+    [Fact]
     public async Task Federation_exchange_requires_token_contract_schema_and_owner_policy()
     {
         await EnsureDatabaseAsync();

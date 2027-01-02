@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Neg.Api.Identity;
 
@@ -50,6 +51,40 @@ public sealed class MultiFactorAuthenticationTests : IClassFixture<NegApiFactory
 
         var profile = await client.GetAsync("/api/v1/auth/me");
         Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+    }
+
+    [Fact]
+    public async Task Two_factor_login_is_rate_limited_per_client_ip()
+    {
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<Neg.Api.Persistence.NegDbContext>();
+            await database.Database.MigrateAsync();
+        }
+
+        const string limitVariable = "Security__RateLimits__TwoFactorLogin__PermitLimit";
+        var previousLimit = Environment.GetEnvironmentVariable(limitVariable);
+        Environment.SetEnvironmentVariable(limitVariable, "10");
+        try
+        {
+            using var isolatedFactory = new NegApiFactory();
+            using var client = isolatedFactory.CreateClient();
+            HttpResponseMessage? last = null;
+            for (var attempt = 0; attempt < 11; attempt++)
+            {
+                last?.Dispose();
+                last = await client.PostAsJsonAsync("/api/v1/auth/login/2fa", new { code = "000000" });
+            }
+
+            Assert.NotNull(last);
+            Assert.Equal((HttpStatusCode)429, last.StatusCode);
+            Assert.True(last.Headers.Contains("Retry-After"));
+            last.Dispose();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(limitVariable, previousLimit);
+        }
     }
 
     [Fact]
