@@ -389,7 +389,11 @@ public sealed partial class ImportService(
         }
         catch (DbUpdateException exception)
         {
-            logger.LogError(exception, "Import processing persistence failure for batch {BatchId} in institution {InstitutionId}", batchId, institutionId);
+            logger.LogError(
+                "Import processing persistence failure for batch {BatchId} in institution {InstitutionId}. ExceptionType: {ExceptionType}",
+                batchId,
+                institutionId,
+                exception.GetType().Name);
             if (ownsTransaction)
             {
                 await transaction.RollbackAsync(CancellationToken.None);
