@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Http;
+using Neg.Api.Security;
 
 namespace Neg.Api.Identity;
 
@@ -153,7 +155,8 @@ public static class MultiFactorAuthenticationEndpoints
                 rememberClient: false);
 
             return result.Succeeded ? Results.NoContent() : Results.Unauthorized();
-        }).AllowAnonymous().WithName("CompleteTwoFactorLogin");
+        }).AllowAnonymous().WithName("CompleteTwoFactorLogin")
+            .Produces<RateLimitExceededResponse>(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/sessions/revoke-all", async (
             ClaimsPrincipal principal,

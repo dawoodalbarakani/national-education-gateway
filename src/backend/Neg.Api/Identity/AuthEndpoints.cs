@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Http;
+using Neg.Api.Security;
 
 namespace Neg.Api.Identity;
 
@@ -57,7 +59,8 @@ public static partial class AuthEndpoints
 
             return (IResult)Results.Created($"/api/v1/auth/users/{user.Id}", new { id = user.Id, username = user.UserName });
         })
-        .WithName("RegisterUser");
+        .WithName("RegisterUser")
+        .Produces<RateLimitExceededResponse>(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/login", async (
             LoginRequest request,
@@ -98,7 +101,8 @@ public static partial class AuthEndpoints
 
             return Results.NoContent();
         })
-        .WithName("LoginWithUsername");
+        .WithName("LoginWithUsername")
+        .Produces<RateLimitExceededResponse>(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/logout", async (SignInManager<NegUser> signInManager) =>
         {

@@ -1,3 +1,4 @@
+using Neg.Api.Security;
 using Microsoft.AspNetCore.Http;
 
 namespace Neg.Api.Federation;
@@ -16,7 +17,8 @@ public static class FederationEndpoints
         {
             var result = await service.IssueTokenAsync(request, ct);
             return ToResult(result);
-        }).WithName("IssueFederationAccessToken");
+        }).WithName("IssueFederationAccessToken")
+            .Produces<RateLimitExceededResponse>(StatusCodes.Status429TooManyRequests);
 
         group.MapGet("/contracts", (
             IFederationContext federation,

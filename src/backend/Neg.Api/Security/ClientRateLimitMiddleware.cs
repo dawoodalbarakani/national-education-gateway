@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Http;
 
 namespace Neg.Api.Security;
 
+public sealed record RateLimitExceededResponse(string Error);
+
 public sealed class ClientRateLimitMiddleware(
     RequestDelegate next,
     PartitionedRateLimiter<HttpContext> limiter)
@@ -25,7 +27,7 @@ public sealed class ClientRateLimitMiddleware(
             context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
             context.Response.Headers["Retry-After"] = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
             await context.Response.WriteAsJsonAsync(
-                new { error = "rate_limit_exceeded" }, context.RequestAborted);
+                new RateLimitExceededResponse("rate_limit_exceeded"), context.RequestAborted);
             return;
         }
 

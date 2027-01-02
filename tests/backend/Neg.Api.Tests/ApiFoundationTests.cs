@@ -40,6 +40,41 @@ public sealed class ApiFoundationTests : IClassFixture<NegApiFactory>
     }
 
     [Fact]
+    public async Task Rate_limit_responses_and_input_bounds_are_documented_in_openapi()
+    {
+        using var response = await _client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var paths = document.RootElement.GetProperty("paths");
+
+        foreach (var path in new[]
+        {
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/auth/login/2fa",
+            "/api/v1/federation/token"
+        })
+        {
+            var responses = paths.GetProperty(path).GetProperty("post").GetProperty("responses");
+            Assert.True(responses.TryGetProperty("429", out var rateLimited), $"Missing 429 response for {path}.");
+            Assert.True(rateLimited.GetProperty("content").TryGetProperty("application/json", out _));
+        }
+
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        var register = schemas.GetProperty("RegisterRequest").GetProperty("properties");
+        Assert.Equal(64, register.GetProperty("username").GetProperty("maxLength").GetInt32());
+        Assert.Equal(256, register.GetProperty("password").GetProperty("maxLength").GetInt32());
+        var login = schemas.GetProperty("LoginRequest").GetProperty("properties");
+        Assert.Equal(64, login.GetProperty("username").GetProperty("maxLength").GetInt32());
+        Assert.Equal(256, login.GetProperty("password").GetProperty("maxLength").GetInt32());
+        var twoFactor = schemas.GetProperty("TwoFactorLoginRequest").GetProperty("properties");
+        Assert.Equal(16, twoFactor.GetProperty("code").GetProperty("maxLength").GetInt32());
+        Assert.Equal(64, twoFactor.GetProperty("recoveryCode").GetProperty("maxLength").GetInt32());
+        Assert.True(schemas.GetProperty("RateLimitExceededResponse").GetProperty("properties")
+            .TryGetProperty("error", out _));
+    }
+
+    [Fact]
     public async Task Unknown_route_returns_problem_details_with_trace_identifier()
     {
         using var response = await _client.GetAsync("/api/v1/does-not-exist");
